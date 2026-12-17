@@ -1011,25 +1011,39 @@ async function handleContent(ctx, format) {
         format: format,
         intentNote: intentNote ?? null,
         i18nLabels: {
-            untitledDocument: browser.i18n.getMessage('metaUntitledDocument'),
-            captureHeader:    browser.i18n.getMessage('metaCaptureHeader'),
-            authorPrefix:     browser.i18n.getMessage('metaAuthorPrefix'),
-            sitePrefix:       browser.i18n.getMessage('metaSitePrefix'),
-            datePrefix:       browser.i18n.getMessage('metaDatePrefix'),
-            intentHeader:     browser.i18n.getMessage('intentHeader')
+            untitledDocument:       browser.i18n.getMessage('metaUntitledDocument'),
+            captureHeader:          browser.i18n.getMessage('metaCaptureHeader'),
+            authorPrefix:           browser.i18n.getMessage('metaAuthorPrefix'),
+            sitePrefix:             browser.i18n.getMessage('metaSitePrefix'),
+            datePrefix:             browser.i18n.getMessage('metaDatePrefix'),
+            intentHeader:           browser.i18n.getMessage('intentHeader'),
+            emailFromPrefix:        browser.i18n.getMessage('metaEmailFromPrefix'),
+            emailToPrefix:          browser.i18n.getMessage('metaEmailToPrefix'),
+            emailCcPrefix:          browser.i18n.getMessage('metaEmailCcPrefix'),
+            emailDatePrefix:        browser.i18n.getMessage('metaEmailDatePrefix'),
+            emailAttachmentsPrefix: browser.i18n.getMessage('metaEmailAttachmentsPrefix'),
+            emailClientPrefix:      browser.i18n.getMessage('metaEmailClientPrefix'),
+            emailCollapsedSingular: browser.i18n.getMessage('metaEmailCollapsedSingular'),
+            emailCollapsedPlural:   browser.i18n.getMessage('metaEmailCollapsedPlural'),
+            emailQuoteDedup:        browser.i18n.getMessage('metaEmailQuoteDedup')
         }
     });
     if (response?.status !== "SUCCESS") throw new Error("Erreur Content Script : " + response?.error);
+
+    const resolvedCleanTitle = (typeof response.resolvedTitle === 'string' && response.resolvedTitle.trim())
+        ? response.resolvedTitle.replace(/[<>:"/\\|?*]/g, '').replace(/\s+/g, ' ').trim().substring(0, 100)
+        : '';
+    const effectiveTitle = resolvedCleanTitle || cleanTitle;
 
     const capturedData = response.payload;
     const capturedFormat = response.format || format;
     const isMarkdown = capturedFormat === "md" || capturedFormat === "md_rich";
 
-    await saveCapture(capturedData, cleanTitle, isMarkdown ? "md" : "pdf");
+    await saveCapture(capturedData, effectiveTitle, isMarkdown ? "md" : "pdf");
 
     if (isMarkdown) {
         notifyUI("STATUS_UPDATE", { i18nKey: "statusSendMarkdown", status: "info" });
-        await addTextSource(finalNotebookId, cleanTitle, capturedData, activeIndex);
+        await addTextSource(finalNotebookId, effectiveTitle, capturedData, activeIndex);
 
         const notebookUrl = buildNotebookUrl(finalNotebookId);
         notifyUI("STATUS_UPDATE", {
@@ -1038,7 +1052,7 @@ async function handleContent(ctx, format) {
             linkUrl: notebookUrl,
             showDownload: true
         });
-        notifySuccess(cleanTitle, capturedFormat);
+        notifySuccess(effectiveTitle, capturedFormat);
 
     } else {
         notifyUI("STATUS_UPDATE", { i18nKey: "statusCheckQuota", status: "info" });
@@ -1048,7 +1062,7 @@ async function handleContent(ctx, format) {
         }
 
         notifyUI("STATUS_UPDATE", { i18nKey: "statusSendPdf", status: "info" });
-        await uploadPersonalSource(finalNotebookId, capturedData, cleanTitle, activeIndex);
+        await uploadPersonalSource(finalNotebookId, capturedData, effectiveTitle, activeIndex);
 
         const notebookUrl = buildNotebookUrl(finalNotebookId);
         notifyUI("STATUS_UPDATE", {
@@ -1057,7 +1071,7 @@ async function handleContent(ctx, format) {
             linkUrl: notebookUrl,
             showDownload: true
         });
-        notifySuccess(cleanTitle, capturedFormat);
+        notifySuccess(effectiveTitle, capturedFormat);
     }
 }
 

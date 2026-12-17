@@ -10,7 +10,9 @@ window.nwcmdgen      = true;
 function flattenTable(tableNode) {
   if (!tableNode) return { head: [], body: [] };
   
-  const rows = Array.from(tableNode.querySelectorAll('tr'));
+  // Filtrer uniquement les lignes directes pour éviter la duplication sur tables imbriquées
+  const rows = Array.from(tableNode.querySelectorAll('tr'))
+    .filter(tr => tr.closest('table') === tableNode);
   if (rows.length === 0) return { head: [], body: [] };
 
   const grid = [];
@@ -20,11 +22,13 @@ function flattenTable(tableNode) {
     const rowEl = rows[r];
     grid[r] = grid[r] || [];
     
+    const cells = Array.from(rowEl.querySelectorAll('th, td'))
+      .filter(cell => cell.closest('tr') === rowEl);
+
     const isHead = (rowEl.parentElement && rowEl.parentElement.tagName.toLowerCase() === 'thead')
-                 || (rowEl.querySelector('th') !== null && rowEl.querySelector('td') === null);
+                 || (cells.some(c => c.tagName.toLowerCase() === 'th') && !cells.some(c => c.tagName.toLowerCase() === 'td'));
     isHeaderRow[r] = isHead;
 
-    const cells = Array.from(rowEl.querySelectorAll('th, td'));
     let col = 0;
 
     for (let c = 0; c < cells.length; c++) {

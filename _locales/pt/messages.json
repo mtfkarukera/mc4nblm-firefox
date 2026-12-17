@@ -619,5 +619,32 @@
   },
   "statusPermissionGranted": {
     "message": "Permissão concedida com sucesso!"
+  },
+  "metaEmailFromPrefix": {
+    "message": "De:"
+  },
+  "metaEmailToPrefix": {
+    "message": "Para:"
+  },
+  "metaEmailCcPrefix": {
+    "message": "Cc:"
+  },
+  "metaEmailDatePrefix": {
+    "message": "Data do e-mail:"
+  },
+  "metaEmailAttachmentsPrefix": {
+    "message": "Anexos:"
+  },
+  "metaEmailClientPrefix": {
+    "message": "Webmail:"
+  },
+  "metaEmailCollapsedSingular": {
+    "message": "Nota: 1 mensagem anterior estava recolhida durante a captura."
+  },
+  "metaEmailCollapsedPlural": {
+    "message": "Nota: {count} mensagens anteriores estavam recolhidas durante a captura."
+  },
+  "metaEmailQuoteDedup": {
+    "message": "[Citação da mensagem anterior já incluída acima]"
   }
 }

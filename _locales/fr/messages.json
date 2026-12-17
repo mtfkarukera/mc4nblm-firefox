@@ -518,5 +518,32 @@
   },
   "statusPermissionGranted": {
     "message": "Autorisation accordée avec succès !"
+  },
+  "metaEmailFromPrefix": {
+    "message": "De :"
+  },
+  "metaEmailToPrefix": {
+    "message": "À :"
+  },
+  "metaEmailCcPrefix": {
+    "message": "Cc :"
+  },
+  "metaEmailDatePrefix": {
+    "message": "Date de l'e-mail :"
+  },
+  "metaEmailAttachmentsPrefix": {
+    "message": "Pièces jointes :"
+  },
+  "metaEmailClientPrefix": {
+    "message": "Webmail :"
+  },
+  "metaEmailCollapsedSingular": {
+    "message": "Note : 1 message précédent était replié lors de la capture."
+  },
+  "metaEmailCollapsedPlural": {
+    "message": "Note : {count} messages précédents étaient repliés lors de la capture."
+  },
+  "metaEmailQuoteDedup": {
+    "message": "[Citation du message précédent déjà incluse ci-dessus]"
   }
 }

@@ -4,6 +4,28 @@ Toutes les modifications majeures apportées au projet **Magic Clipper for Gemin
 
 ---
 
+## [v6.4.0] — 2026-12-17
+
+### Added
+- **Extraction Webmail Intelligente (`src/content/webmail_extractor.js`, `injection.js`, `serializer.js`, `orchestrator.js`, `background.js`)** :
+  - Nouveau registre modulaire lazy-loadé (`window.nwcwebmail`, `window.ClipperWebmailExtractor`) injecté avant `serializer.js` pour les modes `pdf`, `pdf_rich`, `md` et `md_rich`, avec repli transparent vers `Readability.js` hors webmail ou en vue boîte de réception.
+  - **Adaptateurs Vague 1 & 2** : prise en charge de **Gmail** (`mail.google.com`), **Outlook Web** (`outlook.cloud.microsoft`, `outlook.office.com`, `outlook.office365.com`, `outlook.live.com` — sélecteurs 100 % indépendants de la langue), **Roundcube** (skins Elastic & Larry multi-domaines dont `iframe#messagecontframe`) et **Zimbra Classic** (bêta, d'après `Zimbra/zm-web-client`).
+  - **Extraction 100 % DOM pur (WYSIWYG)** : capture strictement les messages dépliés sans mutation du DOM live ni appel réseau webmail, avec notice sobre indiquant le nombre de messages précédents repliés le cas échéant.
+  - **Déduplication conditionnelle à perte zéro des citations (3e voie)** : conserve intégralement les citations sur message unique ou contenu inédit (transferts, réponses inline), et remplace uniquement les doublons vérifiés dans les fils multi-messages dépliés par une mention WinAnsi-safe.
+  - **Grounding e-mail & titre effectif (`resolvedTitle`)** : bloc `.clipper-meta` dédié (`Objet`, `De`, `À`, `Cc`, `Date de l'e-mail`, `Pièces jointes`, `Webmail`) et utilisation de l'objet réel de l'e-mail comme nom de source Gemini Notebook et nom de fichier téléchargé.
+  - **Internationalisation (`_locales/*/messages.json`)** : ajout et validation de 9 nouvelles clés localisées WinAnsi-safe dans les 7 langues supportées (`en`, `fr`, `de`, `es`, `pt`, `vi`, `gcf`).
+
+### Fixed
+- **Newsletters & Tickets Helpdesk (tables HTML imbriquées)** : ajout de `_unwrapLayoutTables()` et `_stripInvisibleTextNodes()` dans `webmail_extractor.js` pour déplier les tables de mise en page sans altérer les vrais tableaux de données (`<th>`), et filtrage non-récursif des `<tr>`/`<th>`/`<td>` directs dans `flattenTable()` (`pdf_generator.js`, `md_generator.js`).
+- **Destinataires Outlook Web** : suppression des glyphes PUA d'icônes de présence (`.fui-PresenceBadge`, `[\uE000-\uF8FF]`) et des points-virgules résiduels en fin de pastille dans `extractRecipientWell()`.
+- **Encodage PDF WinAnsi (`pdf_generator.js`)** : ajout de `ClipperPDFGenerator._sanitizeForPdf()` pour normaliser ou écarter les emojis, glyphes PUA et caractères hors WinAnsi avant appel à `jsPDF` (empêche la corruption et l'espacement anormal de lignes entières sous `Helvetica`/`Courier`).
+
+### Security
+- **Images inline same-origin (`PDF+`) & préservation SEC-1** : sérialisation locale en mémoire via `<canvas>` pour les images embarquées same-origin déjà chargées dans les webmails, conservant `FETCH_IMAGE` strictement en `credentials: 'omit'` et sans affaiblir le filtrage anti-SSRF.
+- **Cloisonnement & Confidentialité Webmail** : filtrage systématique des barres latérales, libellés privés, panneaux Chat, aperçus/suggestions IA, zones de rédaction `[contenteditable="true"]` et pixels de tracking (`cleardot.gif`, `1x1`, badges de sécurité).
+
+---
+
 ## [v6.3.3] — 2026-10-26
 
 ### 🛡️ Résilience Permissions Gecko MV3 & Autorisation 1-Clic

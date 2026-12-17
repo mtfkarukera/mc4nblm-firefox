@@ -585,5 +585,32 @@
   },
   "statusPermissionGranted": {
     "message": "Permission successfully granted!"
+  },
+  "metaEmailFromPrefix": {
+    "message": "From:"
+  },
+  "metaEmailToPrefix": {
+    "message": "To:"
+  },
+  "metaEmailCcPrefix": {
+    "message": "Cc:"
+  },
+  "metaEmailDatePrefix": {
+    "message": "Email date:"
+  },
+  "metaEmailAttachmentsPrefix": {
+    "message": "Attachments:"
+  },
+  "metaEmailClientPrefix": {
+    "message": "Webmail:"
+  },
+  "metaEmailCollapsedSingular": {
+    "message": "Note: 1 previous message was collapsed during capture."
+  },
+  "metaEmailCollapsedPlural": {
+    "message": "Note: {count} previous messages were collapsed during capture."
+  },
+  "metaEmailQuoteDedup": {
+    "message": "[Quote from previous message already included above]"
   }
 }

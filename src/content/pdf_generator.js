@@ -11,7 +11,9 @@ window.nwcpdfgen     = true;
 function flattenTable(tableNode) {
   if (!tableNode) return { head: [], body: [] };
   
-  const rows = Array.from(tableNode.querySelectorAll('tr'));
+  // Filtrer uniquement les lignes directes pour éviter la duplication sur tables imbriquées
+  const rows = Array.from(tableNode.querySelectorAll('tr'))
+    .filter(tr => tr.closest('table') === tableNode);
   if (rows.length === 0) return { head: [], body: [] };
 
   const grid = [];
@@ -21,11 +23,13 @@ function flattenTable(tableNode) {
     const rowEl = rows[r];
     grid[r] = grid[r] || [];
     
+    const cells = Array.from(rowEl.querySelectorAll('th, td'))
+      .filter(cell => cell.closest('tr') === rowEl);
+
     const isHead = (rowEl.parentElement && rowEl.parentElement.tagName.toLowerCase() === 'thead')
-                 || (rowEl.querySelector('th') !== null && rowEl.querySelector('td') === null);
+                 || (cells.some(c => c.tagName.toLowerCase() === 'th') && !cells.some(c => c.tagName.toLowerCase() === 'td'));
     isHeaderRow[r] = isHead;
 
-    const cells = Array.from(rowEl.querySelectorAll('th, td'));
     let col = 0;
 
     for (let c = 0; c < cells.length; c++) {
@@ -101,7 +105,79 @@ function flattenTable(tableNode) {
 // (Readability + CSS Reader Mode + images en data URIs).
 // Il parcourt le DOM du container et génère un PDF structuré via jsPDF.
 
+// Caractères WinAnsi (Windows-1252) hors plages ASCII / Latin-1 [0xA0..0xFF]
+const WINANSI_EXTRA_CODEPOINTS = new Set([
+  0x20AC, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030,
+  0x0160, 0x2039, 0x0152, 0x017D, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
+  0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x017E, 0x0178
+]);
+
 window.ClipperPDFGenerator = {
+
+  /**
+   * Sanitise une chaîne pour les polices standard WinAnsi de jsPDF (Helvetica / Courier).
+   * Empêche le basculement interne en encodage UTF-16 qui corrompt toute une ligne
+   * lorsqu'un emoji, un glyphe PUA ou un symbole hors WinAnsi est présent.
+   *
+   * @param {string}  str                    - Chaîne brute.
+   * @param {boolean} [preserveNewlines=false] - Conserver les sauts de ligne (\n).
+   * @returns {string} Chaîne sûre pour jsPDF WinAnsi.
+   */
+  _sanitizeForPdf(str, preserveNewlines = false) {
+    if (str === null || str === undefined) return '';
+    let s = String(str)
+      .normalize('NFC')
+      .replace(/[\u00AD\u034F\u200B-\u200D\u2060\uFEFF\uE000-\uF8FF]/g, '')
+      .replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+      .replace(/[→➔➜]/g, '->')
+      .replace(/←/g, '<-')
+      .replace(/↔/g, '<->')
+      .replace(/↓/g, 'v')
+      .replace(/↑/g, '^')
+      .replace(/≤/g, '<=')
+      .replace(/≥/g, '>=')
+      .replace(/≠/g, '!=')
+      .replace(/≈/g, '~=')
+      .replace(/[▪▫▸‣◦]/g, '•')
+      .replace(/[―‒]/g, '—');
+
+    let out = '';
+    for (const ch of s) {
+      if (ch === '\r') continue;
+      if (ch === '\n') {
+        out += preserveNewlines ? '\n' : ' ';
+        continue;
+      }
+      if (ch === '\t') {
+        out += '  ';
+        continue;
+      }
+
+      const cp = ch.codePointAt(0);
+      if ((cp >= 0x20 && cp <= 0x7E) || (cp >= 0xA0 && cp <= 0xFF) || WINANSI_EXTRA_CODEPOINTS.has(cp)) {
+        out += ch;
+        continue;
+      }
+
+      // Replier les lettres latines étendues (ex. vietnamien) vers leur base WinAnsi
+      if ((cp >= 0x0100 && cp <= 0x024F) || (cp >= 0x1E00 && cp <= 0x1EFF)) {
+        if (ch === 'Đ') { out += 'D'; continue; }
+        if (ch === 'đ') { out += 'd'; continue; }
+        if (ch === 'Ł') { out += 'L'; continue; }
+        if (ch === 'ł') { out += 'l'; continue; }
+        const folded = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        for (const fch of folded) {
+          const fcp = fch.codePointAt(0);
+          if ((fcp >= 0x20 && fcp <= 0x7E) || (fcp >= 0xA0 && fcp <= 0xFF)) {
+            out += fch;
+          }
+        }
+      }
+      // Tout autre caractère (emojis, pictographes, sélecteurs de variation) est écarté
+    }
+
+    return preserveNewlines ? out : out.replace(/ {2,}/g, ' ').trim();
+  },
 
   /**
    * Vérification des quotas NotebookLM (~500 000 mots, 200 MB).
@@ -178,12 +254,13 @@ window.ClipperPDFGenerator = {
     const space = (needed) => { if (y + needed > ph - m) newPage(); };
 
     const addText = (text, size, bold, spacing, color) => {
-      if (!text) return;
+      const safeText = this._sanitizeForPdf(text);
+      if (!safeText) return;
       color = color || [50, 50, 50];
       doc.setFontSize(size);
       doc.setFont('helvetica', bold ? 'bold' : 'normal');
       doc.setTextColor(color[0], color[1], color[2]);
-      const lines = doc.splitTextToSize(text, uw);
+      const lines = doc.splitTextToSize(safeText, uw);
       const lh = size * 0.4;
       for (const line of lines) {
         space(lh);
@@ -203,7 +280,8 @@ window.ClipperPDFGenerator = {
     // Injecte le bloc d'intention AVANT le grounding et retourne le curseur y mis à jour.
     // Utilise y comme paramètre explicite — jamais doc.y (propriété dynamique non-standard).
     const injectIntentHeader = (doc, intentNote, y, layout) => {
-      if (!intentNote) return y; // champ vide → aucune injection, y inchangé
+      const safeNote = this._sanitizeForPdf(intentNote, true);
+      if (!safeNote) return y; // champ vide → aucune injection, y inchangé
 
       const { margin, pageWidth, lineHeight } = layout;
       const usableWidth = pageWidth - margin * 2;
@@ -211,12 +289,12 @@ window.ClipperPDFGenerator = {
       // Titre de section
       doc.setFontSize(9);
       doc.setFont("helvetica", "bold");
-      doc.text(`[${i18nLabels.intentHeader || 'INTENTION DE RECHERCHE'}]`, margin, y);
+      doc.text(`[${this._sanitizeForPdf(i18nLabels.intentHeader || 'INTENTION DE RECHERCHE')}]`, margin, y);
       y += lineHeight;
 
       // Contenu de la note
       doc.setFont("helvetica", "italic");
-      const lines = doc.splitTextToSize(intentNote, usableWidth);
+      const lines = doc.splitTextToSize(safeNote, usableWidth);
       lines.forEach(line => {
         doc.text(line, margin, y);
         y += lineHeight;
@@ -257,7 +335,7 @@ window.ClipperPDFGenerator = {
           if (/^https?:\/\//i.test(block.text)) {
             doc.textWithLink(block.text, m, y, { url: block.text });
           } else {
-            doc.text(block.text, m, y);
+            doc.text(this._sanitizeForPdf(block.text), m, y);
           }
           y += 6;
           addRule();
@@ -332,13 +410,14 @@ window.ClipperPDFGenerator = {
           break;
 
         case 'code': {
-          if (!block.text) break;
+          const safeCode = this._sanitizeForPdf(block.text, true);
+          if (!safeCode) break;
           const codeSize = 8.5;
           const codeLh = 4;
           const pad = 2.5;
           doc.setFontSize(codeSize);
           doc.setFont('courier', 'normal');
-          const rawLines = block.text.split('\n');
+          const rawLines = safeCode.split('\n');
           const wrapped = [];
           for (const rl of rawLines) {
             const split = doc.splitTextToSize(rl || ' ', uw - pad * 2);
@@ -358,14 +437,15 @@ window.ClipperPDFGenerator = {
         }
 
         case 'blockquote': {
-          if (!block.text) break;
+          const safeBq = this._sanitizeForPdf(block.text);
+          if (!safeBq) break;
           const bqSize = 10;
           const bqLh = bqSize * 0.4;
           const bqIndent = 5;
           doc.setFontSize(bqSize);
           doc.setFont('helvetica', 'italic');
           doc.setTextColor(85, 85, 85);
-          const bqLines = doc.splitTextToSize(block.text, uw - bqIndent);
+          const bqLines = doc.splitTextToSize(safeBq, uw - bqIndent);
           for (const line of bqLines) {
             space(bqLh);
             doc.setDrawColor(180, 180, 180);
@@ -415,14 +495,15 @@ window.ClipperPDFGenerator = {
     let y = m;
 
     // 1. Injection de la note d'intention si présente
-    if (intentNote) {
+    const safeIntentNote = this._sanitizeForPdf(intentNote, true);
+    if (safeIntentNote) {
       doc.setFontSize(9);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(50, 50, 50);
-      doc.text(`[${i18nLabels.intentHeader || 'INTENTION DE RECHERCHE'}]`, m, y);
+      doc.text(`[${this._sanitizeForPdf(i18nLabels.intentHeader || 'INTENTION DE RECHERCHE')}]`, m, y);
       y += 5;
       doc.setFont('helvetica', 'italic');
-      const intentLines = doc.splitTextToSize(intentNote, uw);
+      const intentLines = doc.splitTextToSize(safeIntentNote, uw);
       intentLines.forEach(line => {
         doc.text(line, m, y);
         y += 4.5;
@@ -436,7 +517,8 @@ window.ClipperPDFGenerator = {
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(40, 40, 40);
-    const titleLines = doc.splitTextToSize(metadata.title || i18nLabels.untitledDocument || 'Document', uw);
+    const safeTitle = this._sanitizeForPdf(metadata.title || i18nLabels.untitledDocument || 'Document');
+    const titleLines = doc.splitTextToSize(safeTitle, uw);
     titleLines.forEach(line => {
       doc.text(line, m, y);
       y += 4.5;
@@ -449,7 +531,7 @@ window.ClipperPDFGenerator = {
       if (/^https?:\/\//i.test(metadata.url)) {
         doc.textWithLink(metadata.url, m, y, { url: metadata.url });
       } else {
-        doc.text(metadata.url, m, y);
+        doc.text(this._sanitizeForPdf(metadata.url), m, y);
       }
       y += 5;
     }
@@ -491,7 +573,9 @@ window.ClipperPDFGenerator = {
   // _renderTable : Table visuelle avec bordures ET texte structuré
   // =================================================================
   _renderTable(doc, block, m, uw, ph, getY, setY, space, newPage) {
-    const allRows = [...(block.head || []), ...(block.body || [])];
+    const headRows = (block.head || []).map(r => r.map(c => this._sanitizeForPdf(c)));
+    const bodyRows = (block.body || []).map(r => r.map(c => this._sanitizeForPdf(c)));
+    const allRows = [...headRows, ...bodyRows];
     if (allRows.length === 0) return;
     const maxCols = Math.max(...allRows.map(r => r.length));
     if (maxCols === 0) return;
@@ -520,7 +604,7 @@ window.ClipperPDFGenerator = {
     const scale = Math.min(uw / totalW, 1);
     for (let c = 0; c < maxCols; c++) colW[c] *= scale;
 
-    const headCount = (block.head || []).length;
+    const headCount = headRows.length;
 
     for (let r = 0; r < allRows.length; r++) {
       const row = allRows[r];

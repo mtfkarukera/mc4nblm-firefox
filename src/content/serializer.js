@@ -115,35 +115,52 @@ window.ClipperSerializer = {
     const convertImagesToDataUri = options.convertImagesToDataUri !== false;
 
     // ---------------------------------------------------------------
-    // ÉTAPE 1 : Extraction du contenu via Readability
-    // (Skill readability-content-extractor §2-3)
-    // CRITIQUE : on clone le DOCUMENT, pas le body, pour ne JAMAIS
-    // modifier la page de l'utilisateur.
+    // ÉTAPE 1 & 2 : Détection Webmail prioritaire, sinon Readability
     // ---------------------------------------------------------------
-    const article = this._tryReadability();
+    let container = null;
 
-    let contentHtml, title, byline, siteName;
-
-    if (article && article.content && article.content.length > 200) {
-      contentHtml = article.content;
-      title = article.title || null;
-      byline = article.byline || null;
-      siteName = article.siteName || null;
-    } else {
-      // Fallback : si Readability échoue, on utilise le body nettoyé
-      console.warn('[MC] Readability: échec ou contenu insuffisant — fallback DOM complet.');
-      this._cleanDomFallback(wrapperClone);
-      contentHtml = new XMLSerializer().serializeToString(wrapperClone);
-      title = null;
-      byline = null;
-      siteName = null;
+    if (typeof window.ClipperWebmailExtractor !== 'undefined' &&
+        typeof window.ClipperWebmailExtractor.extract === 'function') {
+      const emailData = window.ClipperWebmailExtractor.extract(
+        { includeImages, convertImagesToDataUri },
+        i18nLabels
+      );
+      if (emailData && emailData.contentFragment) {
+        container = this._buildEmailContainer(emailData, i18nLabels);
+        if (emailData.subject) {
+          container.dataset.resolvedTitle = emailData.subject;
+        }
+      }
     }
 
-    // ---------------------------------------------------------------
-    // ÉTAPE 2 : Construction du container HTML virtuel
-    // (Skill readability-content-extractor §3)
-    // ---------------------------------------------------------------
-    const container = this._buildContainer(contentHtml, title, byline, siteName, i18nLabels);
+    if (!container) {
+      // CRITIQUE : on clone le DOCUMENT, pas le body, pour ne JAMAIS
+      // modifier la page de l'utilisateur.
+      const article = this._tryReadability();
+
+      let contentHtml, title, byline, siteName;
+
+      if (article && article.content && article.content.length > 200) {
+        contentHtml = article.content;
+        title = article.title || null;
+        byline = article.byline || null;
+        siteName = article.siteName || null;
+      } else {
+        // Fallback : si Readability échoue, on utilise le body nettoyé
+        console.warn('[MC] Readability: échec ou contenu insuffisant — fallback DOM complet.');
+        this._cleanDomFallback(wrapperClone);
+        contentHtml = new XMLSerializer().serializeToString(wrapperClone);
+        title = null;
+        byline = null;
+        siteName = null;
+      }
+
+      // ---------------------------------------------------------------
+      // ÉTAPE 2 : Construction du container HTML virtuel
+      // (Skill readability-content-extractor §3)
+      // ---------------------------------------------------------------
+      container = this._buildContainer(contentHtml, title, byline, siteName, i18nLabels);
+    }
 
     // ---------------------------------------------------------------
     // ÉTAPE 3 : Traitement des images selon le mode (Simple vs Riche)
@@ -340,6 +357,86 @@ window.ClipperSerializer = {
     Array.from(parsedDoc.body.childNodes).forEach(child => {
       contentDiv.appendChild(document.importNode(child, true));
     });
+    readerDiv.appendChild(contentDiv);
+
+    container.appendChild(readerDiv);
+    return container;
+  },
+
+  /**
+   * Construit le container HTML virtuel autonome pour un e-mail extrait par
+   * ClipperWebmailExtractor : CSS Reader Mode, bloc de métadonnées e-mail
+   * structuré (Objet, De, À, Cc, Date, Pièces jointes, Webmail, Date de capture, URL)
+   * et fragment de contenu nettoyé (zéro innerHTML — conformité AMO).
+   *
+   * @param  {Object}      emailData       - Structure canonique issue de ClipperWebmailExtractor.extract().
+   * @param  {Object}      [i18nLabels={}] - Libellés localisés transmis par le background.
+   * @returns {HTMLElement}                - Div container autonome prêt pour la génération PDF/MD.
+   */
+  _buildEmailContainer(emailData, i18nLabels = {}) {
+    const container = document.createElement('div');
+
+    // CSS Reader Mode (inline <style>) — marqué pour isolation CORS
+    const style = document.createElement('style');
+    style.setAttribute('data-clipper', 'true');
+    style.textContent = this.READER_CSS;
+    container.appendChild(style);
+
+    const readerDiv = document.createElement('div');
+    readerDiv.className = 'clipper-reader';
+
+    // --- Métadonnées de Grounding E-mail (zéro <a> dans les lignes textuelles) ---
+    const metaBlock = document.createElement('div');
+    metaBlock.className = 'clipper-meta';
+
+    const labelDiv = document.createElement('div');
+    labelDiv.className = 'meta-label';
+    labelDiv.textContent = i18nLabels.captureHeader || 'Métadonnées de Capture (Gemini Notebook)';
+    metaBlock.appendChild(labelDiv);
+
+    const titleDiv = document.createElement('div');
+    titleDiv.className = 'meta-title';
+    titleDiv.textContent = emailData.subject || i18nLabels.untitledDocument || 'Document sans titre';
+    metaBlock.appendChild(titleDiv);
+
+    const attachmentsText = Array.isArray(emailData.attachments) && emailData.attachments.length > 0
+      ? emailData.attachments.join(', ')
+      : null;
+
+    const emailMetaRows = [
+      ['meta-email-from',        i18nLabels.emailFromPrefix        || 'De :',              emailData.from],
+      ['meta-email-to',          i18nLabels.emailToPrefix          || 'À :',               emailData.to],
+      ['meta-email-cc',          i18nLabels.emailCcPrefix          || 'Cc :',              emailData.cc],
+      ['meta-email-date',        i18nLabels.emailDatePrefix        || "Date de l'e-mail :", emailData.date],
+      ['meta-email-attachments', i18nLabels.emailAttachmentsPrefix || 'Pièces jointes :',  attachmentsText],
+      ['meta-email-client',      i18nLabels.emailClientPrefix      || 'Webmail :',         emailData.provider]
+    ];
+
+    for (const [cls, prefix, value] of emailMetaRows) {
+      if (!value) continue;
+      const rowDiv = document.createElement('div');
+      rowDiv.className = cls;
+      rowDiv.textContent = `${prefix} ${value}`;
+      metaBlock.appendChild(rowDiv);
+    }
+
+    const dateDiv = document.createElement('div');
+    dateDiv.className = 'meta-date';
+    dateDiv.textContent = `${i18nLabels.datePrefix || 'Capturé le :'} ${new Date().toLocaleString()}`;
+    metaBlock.appendChild(dateDiv);
+
+    const pageUrl = window.location.href;
+    const urlDiv = document.createElement('div');
+    const urlLink = document.createElement('a');
+    urlLink.href = pageUrl;
+    urlLink.textContent = pageUrl;
+    urlDiv.appendChild(urlLink);
+    metaBlock.appendChild(urlDiv);
+    readerDiv.appendChild(metaBlock);
+
+    // --- Contenu principal nettoyé de l'e-mail ---
+    const contentDiv = document.createElement('div');
+    contentDiv.appendChild(emailData.contentFragment);
     readerDiv.appendChild(contentDiv);
 
     container.appendChild(readerDiv);

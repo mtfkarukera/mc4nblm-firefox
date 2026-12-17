@@ -518,5 +518,32 @@
   },
   "statusPermissionGranted": {
     "message": "Otorizasyon bay épi siksè !"
+  },
+  "metaEmailFromPrefix": {
+    "message": "Di :"
+  },
+  "metaEmailToPrefix": {
+    "message": "Pou :"
+  },
+  "metaEmailCcPrefix": {
+    "message": "Cc :"
+  },
+  "metaEmailDatePrefix": {
+    "message": "Dat a mèl-la :"
+  },
+  "metaEmailAttachmentsPrefix": {
+    "message": "Piyès jwent :"
+  },
+  "metaEmailClientPrefix": {
+    "message": "Webmail :"
+  },
+  "metaEmailCollapsedSingular": {
+    "message": "Not : 1 mésaj avan té pliyé lè kaptir-la fèt."
+  },
+  "metaEmailCollapsedPlural": {
+    "message": "Not : {count} mésaj avan té pliyé lè kaptir-la fèt."
+  },
+  "metaEmailQuoteDedup": {
+    "message": "[Sitasyon a mésaj avan-la ja anlè-la]"
   }
 }

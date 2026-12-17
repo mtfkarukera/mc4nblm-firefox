@@ -2,7 +2,7 @@
 
 > **Extension Firefox (Manifest V3)**  
 > **Auteur & Conception** : MTF Karukera  
-> **Version de référence** : v6.3.3 (Octobre 2026)
+> **Version de référence** : v6.4.0 (Décembre 2026)
 
 ---
 
@@ -13,7 +13,7 @@
 ```
    ┌─────────────────────────────────────────────────────────┐
    │                      POPUP UI                           │
-   │  (popup.html / popup.js / popup.css / 6 locales)         │
+   │  (popup.html / popup.js / popup.css / 7 locales)         │
    └───────────────────────────┬─────────────────────────────┘
                                │ (browser.runtime.sendMessage)
                                ▼
@@ -32,6 +32,7 @@
    │  orchestrator.js            │   │ notebooklm.google.com │
    │  ├── Readability.js         │   └───────────────────────┘
    │  ├── jspdf.umd.min.js       │
+   │  ├── webmail_extractor.js   │
    │  ├── serializer.js          │
    │  ├── pdf_generator.js       │
    │  └── md_generator.js        │
@@ -77,6 +78,12 @@
   - Détecte dynamiquement le type de contenu de l'onglet actif (Page web, PDF, Image, Média, Google Docs/Sheets/Slides, Fichier Drive hébergé).
   - Utilise des requêtes HEAD avec timeout (`AbortSignal.timeout(5000)`) pour identifier le Content-Type.
 
+- **`injection.js`** :
+  - Gère le Lazy Loading séquentiel via `INJECTION_PIPELINE` et `INJECTION_SENTINELS` (`injectScriptsSequentially()`, zéro `Promise.all`, zéro `eval()`).
+
+- **`upload.js`** :
+  - Encapsule l'envoi des fichiers binaires vers le protocole Scotty (`uploadFileBlob()`).
+
 ---
 
 ### 2.2 Content Scripts & Lazy Loading (`src/content/`)
@@ -85,10 +92,12 @@ Afin d'optimiser l'empreinte mémoire et respecter les directives de performance
 
 1. **Statique** : Seul `orchestrator.js` est injecté au chargement des pages via `manifest.json`.
 2. **À la demande** : Lors du clic sur "Capturer" dans la popup, `background.js` injecte dynamiquement les modules nécessaires via `browser.scripting.executeScript()` :
-   - Pipeline PDF : `lib/Readability.js` ➔ `lib/jspdf.umd.min.js` ➔ `serializer.js` ➔ `pdf_generator.js`
-   - Pipeline Markdown : `lib/Readability.js` ➔ `serializer.js` ➔ `md_generator.js`
+   - Pipeline PDF : `lib/Readability.js` ➔ `lib/jspdf.umd.min.js` ➔ `webmail_extractor.js` ➔ `serializer.js` ➔ `pdf_generator.js`
+   - Pipeline Markdown : `lib/Readability.js` ➔ `webmail_extractor.js` ➔ `serializer.js` ➔ `md_generator.js`
      *(En mode `md_rich`, chaque illustration est émise sous la double forme `![alt](url)` + `*[🖼️ alt](url)*` afin que le lecteur `<source-viewer>` de Gemini Notebook — qui filtre les balises `<img>` — affiche un lien bleu cliquable et indexe la légende de l'image).*
-3. **Sentinelles** : Chaque module enregistre une sentinelle sur `window` (ex: `window.nwcserializer`) pour éviter toute réinjection multiple sans utiliser `eval()`.
+3. **Sentinelles** : Chaque module enregistre une sentinelle sur `window` (ex: `window.nwcwebmail`, `window.nwcserializer`) pour éviter toute réinjection multiple sans utiliser `eval()`.
+4. **Extraction Webmail Intelligente (`webmail_extractor.js`)** : Avant d'exécuter `Readability.js`, `serializer.js` interroge `ClipperWebmailExtractor.extract()`. Sur les webmails pris en charge (**Gmail**, **Outlook Web**, **Roundcube**, **Zimbra Classic** bêta), l'extraction s'effectue **100 % localement depuis le DOM** (WYSIWYG sur les seuls messages dépliés, sans mutation de la page hôte ni appel réseau webmail), avec bloc de métadonnées e-mail unifié (`Objet`, `De`, `À`, `Cc`, `Date`, `Pièces jointes`), déduplication conditionnelle à perte zéro des citations imbriquées (3e voie), dépliage des tables HTML de mise en page (`_unwrapLayoutTables()`) préservant les vrais tableaux de données, sérialisation locale `<canvas>` des images inline same-origin en `PDF+` et remontée de `resolvedTitle` comme nom de source/fichier. Hors webmail ou si aucun e-mail n'est ouvert, `extract()` retourne `null` et bascule sans coût sur `Readability.js`.
+5. **Résilience Tables Imbriquées & WinAnsi (`pdf_generator.js`, `md_generator.js`)** : `flattenTable()` filtre strictement les lignes (`<tr>`) et cellules (`<th>`/`<td>`) directes (`closest('table')` / `closest('tr')`) pour éviter toute duplication exponentielle sur les tableaux imbriqués, et `ClipperPDFGenerator._sanitizeForPdf()` normalise les chaînes vers le jeu WinAnsi (transcription des flèches/symboles, repli des lettres latines étendues, suppression des emojis/glyphes PUA et caractères de préheader invisibles) afin d'empêcher le basculement interne UTF-16 de jsPDF.
 
 ---
 
@@ -102,6 +111,17 @@ Afin d'optimiser l'empreinte mémoire et respecter les directives de performance
   - Internationalisation complète via `t()` et `applyI18n()` (support des locales natifs et de la locale hybride créole `gcf`).
   - Accessibilité WCAG 2.1 AA intégrée : navigation au clavier par Roving Tabindex sur `#notebook-list`, indicateurs `:focus-visible` nets, et bouton Fermer secondaire neutre certifié haute lisibilité (> 5.2:1 en clair, > 6.4:1 en sombre).
   - Bandeau d'alerte et recouvrement d'autorisation 1-clic : si les permissions d'hôtes sont désactivées dans `about:addons` ou absentes, un bandeau d'alerte accessible `#permission-warning-banner` apparaît et permet la réactivation immédiate via `browser.permissions.request()` au premier tick synchrone d'événement utilisateur.
+
+---
+
+### 2.4 Contrat de Messages Inter-Scripts
+
+| Flux | Clé / Port | Actions / Rôle |
+|---|---|---|
+| **Popup → Background** | `message.action` (`POPUP_ONLY_ACTIONS`, `!sender.tab`) | `GET_AUTH_STATUS`, `GET_ACCOUNTS`, `SET_ACCOUNT`, `GET_NOTEBOOKS`, `CREATE_NOTEBOOK`, `START_CAPTURE`, `DOWNLOAD_CAPTURE`, `DETECT_FILE_TYPE`, `DETECT_MIME` |
+| **Content → Background** | `message.action` | `FETCH_IMAGE` (proxy CORS images avec `credentials: 'omit'` et protection anti-SSRF) |
+| **Background → Content** | `message.action` (`orchestrator.js`) | `CAPTURE_CONTENT`, `GENERATE_PDF_IMAGES`, `GET_SELECTION_HTML` |
+| **Background ↔ Popup** | `message.type` / Port | `STATUS_UPDATE` (émis via `notifyUI()`), Port `popup-keepalive` (maintien Event Page actif) |
 
 ---
 

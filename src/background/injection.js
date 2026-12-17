@@ -11,12 +11,14 @@ export const INJECTION_PIPELINE = {
     pdf: [
         "lib/Readability.js",
         "lib/jspdf.umd.min.js",
+        "src/content/webmail_extractor.js",
         "src/content/serializer.js",
         "src/content/pdf_generator.js",
     ],
     pdf_rich: [
         "lib/Readability.js",
         "lib/jspdf.umd.min.js",
+        "src/content/webmail_extractor.js",
         "src/content/serializer.js",
         "src/content/pdf_generator.js",
     ],
@@ -26,11 +28,13 @@ export const INJECTION_PIPELINE = {
     ],
     md: [
         "lib/Readability.js",
+        "src/content/webmail_extractor.js",
         "src/content/serializer.js",
         "src/content/md_generator.js",
     ],
     md_rich: [
         "lib/Readability.js",
+        "src/content/webmail_extractor.js",
         "src/content/serializer.js",
         "src/content/md_generator.js",
     ],
@@ -51,6 +55,7 @@ export const INJECTION_PIPELINE = {
 export const INJECTION_SENTINELS = {
     "lib/Readability.js": "Readability",
     "lib/jspdf.umd.min.js": "jspdf",
+    "src/content/webmail_extractor.js": "nwcwebmail",
     "src/content/serializer.js": "nwcserializer",
     "src/content/pdf_generator.js": "nwcpdfgen",
     "src/content/md_generator.js": "nwcmdgen",
@@ -102,7 +107,7 @@ export async function isScriptInjected(tabId, scriptFile) {
 /**
  * Injecte une liste de scripts dans l'ordre strict dans un onglet donné.
  * Promise.all est interdit ici : la séquence doit être strictement linéaire
- * (Readability → jsPDF → serializer → pdf_generator).
+ * (Readability → jsPDF → webmail_extractor → serializer → pdf_generator).
  * Ignore silencieusement les scripts déjà présents (déduplication par sentinelle).
  *
  * @param  {number}   tabId   - ID de l'onglet cible.

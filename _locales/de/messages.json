@@ -518,5 +518,32 @@
   },
   "statusPermissionGranted": {
     "message": "Berechtigung erfolgreich erteilt!"
+  },
+  "metaEmailFromPrefix": {
+    "message": "Von:"
+  },
+  "metaEmailToPrefix": {
+    "message": "An:"
+  },
+  "metaEmailCcPrefix": {
+    "message": "Cc:"
+  },
+  "metaEmailDatePrefix": {
+    "message": "E-Mail-Datum:"
+  },
+  "metaEmailAttachmentsPrefix": {
+    "message": "Anhänge:"
+  },
+  "metaEmailClientPrefix": {
+    "message": "Webmail:"
+  },
+  "metaEmailCollapsedSingular": {
+    "message": "Hinweis: 1 vorherige Nachricht war bei der Erfassung eingeklappt."
+  },
+  "metaEmailCollapsedPlural": {
+    "message": "Hinweis: {count} vorherige Nachrichten waren bei der Erfassung eingeklappt."
+  },
+  "metaEmailQuoteDedup": {
+    "message": "[Zitat der vorherigen Nachricht bereits oben enthalten]"
   }
 }

@@ -1,6 +1,6 @@
 # 📎 Magic Clipper for Gemini Notebook — Extension Firefox MV3
 
-![Release](https://img.shields.io/badge/release-v6.3.3-blue.svg)
+![Release](https://img.shields.io/badge/release-v6.4.0-blue.svg)
 ![License](https://img.shields.io/badge/license-MPL--2.0-green.svg)
 
 Capturez le contenu de n'importe quelle page web et importez-le directement dans un carnet **Google Gemini Notebook** (anciennement NotebookLM) — avec **8 modes personnalisables** (**PDF**, **PDF Riche**, **PDF Images pleine page**, **Markdown**, **Markdown Riche**, **URL / YouTube / Drive**, **Capture écran visible**, **Capture page entière**), **Import Direct** ou **Sélection de texte**. Compatible **Firefox Desktop et Android**. Optimisé pour l'analyse par Gemini (grounding IA intégré).
@@ -23,6 +23,12 @@ Personnalisez votre barre d'outils via le bouton **⚙️ Paramètres** en affic
 | **📜 Capture page entière** | Capture l'intégralité de la page défilante en PNG via l'API native Firefox `captureVisibleTab(rect)`. |
 | **⚡ Import Direct** | Détection automatique de ~50 formats de fichiers (PDF, DOCX, PPTX, images, audio, vidéo) avec téléversement sans conversion. |
 | **📋 Sélection** | Clic droit sur du texte sélectionné ➔ « 📎 Clipper la sélection dans Gemini Notebook ». |
+
+### 📧 Capture Intelligente Webmail (Gmail, Outlook Web, Roundcube, Zimbra Classic)
+En modes **PDF**, **PDF+**, **Markdown** et **Markdown+**, Magic Clipper détecte automatiquement les e-mails ouverts dans votre navigateur :
+- **Zéro bruit, 100 % confidentiel** : extrait uniquement le message ou fil affiché (Objet, De, À, Cc, Date, Pièces jointes), en excluant la barre latérale, les libellés privés, les widgets IA et les pixels de tracking.
+- **100 % DOM local (WYSIWYG)** : aucune requête réseau supplémentaire vers le webmail, aucune modification de vos messages lus/non lus.
+- **Déduplication intelligente des citations** : conserve l'historique cité lorsqu'il n'apparaît qu'une fois et supprime les répétitions redondantes dans les longs fils dépliés, sans perte d'information.
 
 ---
 
@@ -76,6 +82,7 @@ L'historique complet des versions et corrections est disponible dans le fichier 
 👉 **[Consulter CHANGELOG.md](CHANGELOG.md)**
 
 ### Dernières versions :
+- **v6.4.0** : Capture intelligente des e-mails webmail (**Gmail**, **Outlook Web**, **Roundcube**, **Zimbra Classic** bêta) en 100 % DOM local : extraction propre des métadonnées (Objet réel comme titre de source, De, À, Cc, Date, Pièces jointes), exclusion de l'interface/widgets IA/pixels de tracking, déduplication conditionnelle à perte zéro des citations imbriquées et préservation `<canvas>` des images inline same-origin en `PDF+`.
 - **v6.3.3** : Sécurisation et récupération 1-clic des permissions hôtes Gecko MV3 (déclaration explicite des origines Google et bandeau interactif de réactivation).
 - **v6.3.2** : Consolidation finale d'audit complet (sécurité anti-SSRF/IPC, robustesse mémoire, légendes d'images cliquables `MD+`, accessibilité WCAG 2.1 AA et assainissement documentaire des faux positifs d'ingestion).
 - **v6.3.1** : Intégration de la localisation portugaise complète (PT, 7 langues supportées au total), barre d'outils sur-mesure (2 à 4 modes parmi 8 via ⚙️), trio PDF (Simple, PDF+, PDF Images A4), Markdown+ riche, captures pleine page PNG et 14 icônes vectorielles SVG Jour/Nuit.

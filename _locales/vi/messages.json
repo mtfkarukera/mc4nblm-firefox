@@ -518,5 +518,32 @@
   },
   "statusPermissionGranted": {
     "message": "Đã cấp quyền thành công!"
+  },
+  "metaEmailFromPrefix": {
+    "message": "Từ:"
+  },
+  "metaEmailToPrefix": {
+    "message": "Đến:"
+  },
+  "metaEmailCcPrefix": {
+    "message": "Cc:"
+  },
+  "metaEmailDatePrefix": {
+    "message": "Ngày gửi email:"
+  },
+  "metaEmailAttachmentsPrefix": {
+    "message": "Tệp đính kèm:"
+  },
+  "metaEmailClientPrefix": {
+    "message": "Webmail:"
+  },
+  "metaEmailCollapsedSingular": {
+    "message": "Lưu ý: 1 tin nhắn trước đó đang được thu gọn khi chụp."
+  },
+  "metaEmailCollapsedPlural": {
+    "message": "Lưu ý: {count} tin nhắn trước đó đang được thu gọn khi chụp."
+  },
+  "metaEmailQuoteDedup": {
+    "message": "[Trích dẫn từ tin nhắn trước đã có ở trên]"
   }
 }

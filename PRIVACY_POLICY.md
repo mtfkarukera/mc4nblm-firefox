@@ -1,6 +1,6 @@
 # Privacy Policy — Magic Clipper for Gemini Notebook
 
-**Last updated:** October 25, 2026
+**Last updated:** December 17, 2026
 
 ---
 
@@ -13,6 +13,7 @@ This extension **does not collect, store, transmit, or share any personal data**
 
 ### How It Works
 - The extension reads the content of the active web page **only when you explicitly trigger a capture** (via the popup button or context menu).
+- On supported webmail interfaces (Gmail, Outlook Web, Roundcube, Zimbra), the extension extracts **locally from the DOM only the currently open and expanded email message**, excluding the surrounding interface (sidebars, private labels, inbox lists, contacts, AI previews) and without making any additional network calls to the webmail provider.
 - Captured content (PDF, Markdown, screenshot, or URL) is sent **directly to Google Gemini Notebook** (notebooklm.google.com) using your existing Google session cookies, without passing through any third-party server.
 - No data is sent to the developer or any analytics service.
 
@@ -47,6 +48,7 @@ Cette extension **ne collecte, ne stocke, ne transmet et ne partage aucune donn�
 
 ### Fonctionnement
 - L'extension lit le contenu de la page web active **uniquement lorsque vous déclenchez explicitement une capture** (via le bouton popup ou le menu contextuel).
+- Sur les interfaces webmail prises en charge (Gmail, Outlook Web, Roundcube, Zimbra), l'extension extrait **localement depuis le DOM uniquement le message ouvert et déplié à l'écran**, en excluant le reste de l'interface (barre latérale, libellés privés, liste des messages, contacts, aperçus IA) et sans effectuer aucun appel réseau supplémentaire vers le fournisseur de messagerie.
 - Le contenu capturé (PDF, Markdown, capture d'écran ou URL) est envoyé **directement à Google Gemini Notebook** (notebooklm.google.com) en utilisant vos cookies de session Google existants, sans passer par un serveur tiers.
 - Aucune donnée n'est envoyée au développeur ni à un service d'analyse.
 

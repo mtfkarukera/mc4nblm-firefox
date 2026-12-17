@@ -19,7 +19,8 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     handleCapture(format, intentNote, i18nLabels)
       .then(result => sendResponse({
         status: "SUCCESS",
-        payload: result,
+        payload: result.payload,
+        resolvedTitle: result.resolvedTitle || null,
         format: format
       }))
       .catch(error => {
@@ -79,7 +80,7 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
  * @param  {string}      format     - Format de sortie : "pdf" ou "md".
  * @param  {string|null} intentNote - Annotation d'intention optionnelle (§8 AGENTS.md).
  * @param  {Object}      i18nLabels - Localized labels from background.js for content scripts.
- * @returns {Promise<string>}        - Base64 data URI (PDF) ou texte Markdown brut.
+ * @returns {Promise<{payload: string, resolvedTitle: string|null}>} - Base64 data URI (PDF) ou texte Markdown brut et titre résolu éventuel.
  */
 async function handleCapture(format, intentNote = null, i18nLabels = {}) {
 
@@ -108,6 +109,10 @@ async function handleCapture(format, intentNote = null, i18nLabels = {}) {
     serializerOptions
   );
 
+  const resolvedTitle = (container && container.dataset && container.dataset.resolvedTitle)
+    ? container.dataset.resolvedTitle
+    : null;
+
   if (format === "md" || format === "md_rich") {
     // 4a. Markdown Generator : texte structuré (simple ou riche)
     const markdown = window.ClipperMarkdownGenerator.generate(
@@ -116,7 +121,7 @@ async function handleCapture(format, intentNote = null, i18nLabels = {}) {
       i18nLabels,
       { rich: format === "md_rich" }
     );
-    return markdown;
+    return { payload: markdown, resolvedTitle };
   } else {
     // 4b. PDF Generator : jsPDF sur le container autonome (simple ou riche)
     const base64Pdf = await window.ClipperPDFGenerator.generate(
@@ -125,6 +130,6 @@ async function handleCapture(format, intentNote = null, i18nLabels = {}) {
       i18nLabels,
       { rich: format === "pdf_rich" }
     );
-    return base64Pdf;
+    return { payload: base64Pdf, resolvedTitle };
   }
 }
