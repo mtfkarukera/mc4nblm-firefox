@@ -3,26 +3,80 @@ import { getPersonalAuthCookies, fetchCSRFToken } from './api/auth_personal.js';
 import { createPersonalNotebook, uploadPersonalSource, addTextSource, addUrlSource, addYouTubeSource, addDriveSource, RpcApiChangedError } from './api/rpc_client.js';
 import { INJECTION_PIPELINE, INJECTION_SENTINELS, InjectionError, isScriptInjected, injectScriptsSequentially } from './injection.js';
 import { BINARY_MIME_PREFIXES, DIRECT_IMPORT_TYPES, guessMimeFromTitle, detectFileType, isLocalOrPrivateHost } from './detection.js';
-import { isCapturing, setCapturing, saveCapture, getCapture, clearCapture } from './capture_store.js';
+import { isCapturing, setCapturing, acquireCaptureLock, releaseCaptureLock, saveCapture, getCapture, clearCapture } from './capture_store.js';
 import { uploadFileBlob } from './upload.js';
 import { getActiveAuthuser, base64ToUint8Array, buildNotebookUrl } from '../shared/utils.js';
 
 /**
+ * Normalise un titre pour produire un nom de fichier système valide et non vide.
+ * Retire les caractères interdits, compacte les espaces et évite les noms réduits à des points.
+ *
+ * @param  {string} raw               - Titre brut.
+ * @param  {string} [fallback='capture'] - Nom de repli si le résultat est vide.
+ * @param  {number} [maxLen=100]      - Longueur maximale autorisée.
+ * @returns {string}
+ */
+function sanitizeFilenameTitle(raw, fallback = 'capture', maxLen = 100) {
+    const cleaned = String(raw || '')
+        .replace(/[<>:"/\\|?*]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/^\.+|\.+$/g, '')
+        .trim()
+        .substring(0, maxLen);
+    return cleaned || fallback;
+}
+
+/**
+ * Classe une erreur technique selon les codes normalisés de l'extension.
+ *
+ * @param  {Error|string|null} err               - Erreur interceptée.
+ * @param  {string}            defaultI18nKey    - Clé i18n de repli.
+ * @param  {string}            [defaultCode='UNKNOWN'] - Code machine de repli.
+ * @returns {{ i18nKey: string, code: string }}
+ */
+function classifyError(err, defaultI18nKey, defaultCode = "UNKNOWN") {
+    if (err instanceof RpcApiChangedError) {
+        return { i18nKey: "errorApiChanged", code: "API_CHANGED" };
+    }
+    if (err instanceof InjectionError) {
+        return { i18nKey: "errorInjectionFailed", code: "INJECTION_FAILED" };
+    }
+    const msg = String(err?.message || err || '');
+    if (err?.name === 'TimeoutError' || /\btimeout\b|timed out|abort/i.test(msg)) {
+        return { i18nKey: "errorTimeout", code: "TIMEOUT" };
+    }
+    if (/401|403|expir|aucun cookie|non finalis/i.test(msg)) {
+        return { i18nKey: "errorAuthExpired", code: "AUTH_EXPIRED" };
+    }
+    if (/x-goog-upload-url|SOURCE_ID|finalisation upload/i.test(msg)) {
+        return { i18nKey: "errorUploadSessionMissing", code: "UPLOAD_SESSION_MISSING" };
+    }
+    return { i18nKey: defaultI18nKey, code: defaultCode };
+}
+
+/**
  * Construit une réponse d'erreur normalisée pour sendResponse().
- * Qualifie automatiquement les erreurs RpcApiChangedError vers "errorApiChanged" / "API_CHANGED".
+ * Qualifie automatiquement les erreurs RPC, injection, session, upload et timeout.
+ *
  * @param {string} defaultI18nKey - Clé i18n de repli.
  * @param {string} [defaultCode]  - Code machine de repli (ex: "UNKNOWN").
  * @param {Error|string} [errOrDetail] - Objet Error ou détail technique (masqué avant journalisation).
  * @returns {{ status: 'error', i18nKey: string, code: string }}
  */
 function errorResponse(defaultI18nKey, defaultCode = "UNKNOWN", errOrDetail = null) {
-    const isApiChanged = errOrDetail instanceof RpcApiChangedError;
-    const i18nKey = isApiChanged ? "errorApiChanged" : defaultI18nKey;
-    const code = isApiChanged ? "API_CHANGED" : defaultCode;
+    const { i18nKey, code } = classifyError(errOrDetail, defaultI18nKey, defaultCode);
     const detail = errOrDetail?.message || errOrDetail;
     if (detail) console.error('[MC] Error:', sanitizeErrorMessage(String(detail)));
     return { status: 'error', i18nKey, code };
 }
+
+/** Formats raster autorisés pour le proxy FETCH_IMAGE (exclut image/svg+xml). */
+const ALLOWED_IMAGE_MIMES = new Set([
+    'image/png', 'image/jpeg', 'image/jpg', 'image/gif',
+    'image/webp', 'image/avif', 'image/bmp', 'image/x-icon', 'image/vnd.microsoft.icon'
+]);
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 /**
  * Taille Max de PDF imposée par Google : 200 MB
@@ -68,7 +122,8 @@ function sanitizeErrorMessage(message) {
 
 // ═══ Menu Contextuel : Capture de sélection ═══
 browser.runtime.onInstalled.addListener(async () => {
-    browser.storage.local.remove('nwc_pending_selection');
+    browser.storage.session.remove('nwc_pending_selection').catch(() => {});
+    browser.storage.local.remove('nwc_pending_selection').catch(() => {});
 
     try {
         await browser.contextMenus.removeAll();
@@ -85,27 +140,15 @@ browser.runtime.onInstalled.addListener(async () => {
 if (browser.contextMenus?.onClicked) {
     browser.contextMenus.onClicked.addListener(async (info, tab) => {
         if (info.menuItemId === "nwc-clip-selection" && info.selectionText) {
-            let selectionHtml = null;
-            try {
-                const response = await browser.tabs.sendMessage(tab.id, {
-                    action: "GET_SELECTION_HTML"
-                });
-                if (response?.html) {
-                    selectionHtml = response.html;
-                }
-            } catch (e) {
-                console.warn('[MC] Content script inaccessible pour GET_SELECTION_HTML — fallback texte brut.');
-            }
-
-            await browser.storage.local.set({
+            await browser.storage.session.set({
                 nwc_pending_selection: {
                     text: info.selectionText,
-                    html: selectionHtml,
-                    pageUrl: info.pageUrl || tab.url,
-                    pageTitle: tab.title,
+                    pageUrl: info.pageUrl || tab?.url || '',
+                    pageTitle: tab?.title || '',
                     timestamp: Date.now()
                 }
             });
+            await browser.storage.local.remove('nwc_pending_selection').catch(() => {});
 
             try {
                 await browser.action.openPopup();
@@ -150,12 +193,14 @@ const POPUP_ONLY_ACTIONS = new Set([
 ]);
 
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (!message || typeof message !== 'object') return false;
+
     // Sécurité : valider que le message provient bien de cette extension
-    if (sender.id && sender.id !== browser.runtime.id) return false;
+    if (sender?.id && sender.id !== browser.runtime.id) return false;
 
     // Sécurité (MAJ-SEC-1) : cloisonner les actions privilégiées réservées à l'UI
     // Dans Firefox WebExtensions, les messages émis par la popup ont sender.tab === undefined
-    if (sender.tab && POPUP_ONLY_ACTIONS.has(message.action)) {
+    if (sender?.tab && POPUP_ONLY_ACTIONS.has(message.action)) {
         console.warn(`[MC] Tentative d'accès non autorisée à l'action privilégiée ${message.action} depuis un onglet (tabId: ${sender.tab.id}).`);
         return false;
     }
@@ -185,7 +230,7 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     sendResponse({ status: "DECONNECTE", type: null });
                 }
             } catch (err) {
-                console.warn("[MC] Erreur lors de la vérification du statut d'authentification :", err);
+                console.warn("[MC] Erreur lors de la vérification du statut d'authentification :", sanitizeErrorMessage(err?.message || err));
                 sendResponse({ status: "DECONNECTE", type: null });
             }
         })();
@@ -212,8 +257,14 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.action === "SET_ACCOUNT") {
+        if (!Number.isInteger(message.index) || message.index < 0 || message.index > 20) {
+            sendResponse({ ok: false, error: 'Index de compte invalide.' });
+            return false;
+        }
         browser.storage.local.set({ nblm_active_authuser: message.index }).then(() => {
             sendResponse({ ok: true });
+        }).catch(err => {
+            sendResponse(errorResponse("errorUnknown", "UNKNOWN", err));
         });
         return true;
     }
@@ -268,23 +319,37 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
             try {
                 // Sécurité (SEC-1 & MIN-SEC-1) : credentials omit + vérification anti-redirection SSRF
                 const resp = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(10_000) });
-                if (!resp.ok) { sendResponse({ error: `HTTP ${resp.status}` }); return; }
                 if (resp.url && isLocalOrPrivateHost(resp.url)) {
                     sendResponse({ error: 'Redirection vers une adresse locale ou privée rejetée.' });
                     return;
                 }
-                const contentType = resp.headers.get('content-type') || '';
-                if (!contentType.toLowerCase().startsWith('image/')) {
-                    sendResponse({ error: 'Ressource non-image rejetée (Content-Type invalide).' });
+                if (!resp.ok) { sendResponse({ error: `HTTP ${resp.status}` }); return; }
+
+                const rawType = (resp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+                if (!ALLOWED_IMAGE_MIMES.has(rawType)) {
+                    sendResponse({ error: 'Ressource image non supportée rejetée.' });
                     return;
                 }
+
+                const contentLen = parseInt(resp.headers.get('content-length') || '0', 10);
+                if (contentLen > MAX_IMAGE_BYTES) {
+                    sendResponse({ error: 'Image trop volumineuse (> 20 Mo).' });
+                    return;
+                }
+
                 const blob = await resp.blob();
+                if (blob.size > MAX_IMAGE_BYTES) {
+                    sendResponse({ error: 'Image trop volumineuse (> 20 Mo).' });
+                    return;
+                }
+
                 const reader = new FileReader();
-                reader.onloadend = () => sendResponse({ data: reader.result });
-                reader.onerror = () => sendResponse({ error: 'FileReader failed' });
+                reader.onload = () => sendResponse({ data: reader.result });
+                reader.onerror = () => sendResponse({ error: 'Lecture image échouée.' });
                 reader.readAsDataURL(blob);
             } catch (err) {
-                sendResponse({ error: err.message });
+                console.warn('[MC] FETCH_IMAGE échec:', sanitizeErrorMessage(err?.message || err));
+                sendResponse({ error: 'Image inaccessible.' });
             }
         })();
         return true;
@@ -401,16 +466,16 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.action === "START_CAPTURE") {
-        // Verrou anti-capture concurrente
-        if (isCapturing()) {
-            sendResponse({ status: "error", code: "CAPTURE_IN_PROGRESS", i18nKey: "errCaptureInProgress" });
-            return true;
-        }
-        // Import de sélection : pipeline simplifié (texte → addTextSource)
-        if (message.format === 'selection' && message.selectionData) {
-            setCapturing(true);
-            (async () => {
-                try {
+        (async () => {
+            const locked = await acquireCaptureLock();
+            if (!locked) {
+                sendResponse({ status: "error", code: "CAPTURE_IN_PROGRESS", i18nKey: "errCaptureInProgress" });
+                return;
+            }
+
+            try {
+                // Import de sélection : pipeline simplifié (texte → addTextSource)
+                if (message.format === 'selection' && message.selectionData) {
                     const sel = message.selectionData;
                     const cookieString = await getPersonalAuthCookies();
                     const activeIndex = await getActiveAuthuser();
@@ -426,8 +491,11 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
                     notifyUI("STATUS_UPDATE", { i18nKey: "statusUploadSelection", status: "info" });
 
-                    const cleanTitle = (sel.pageTitle || browser.i18n.getMessage('selectionFallbackTitle'))
-                        .replace(/[<>:"/\\|?*]/g, '').trim().substring(0, 80);
+                    const cleanTitle = sanitizeFilenameTitle(
+                        sel.pageTitle || browser.i18n.getMessage('selectionFallbackTitle'),
+                        'selection',
+                        80
+                    );
                     const sourceTitle = `📋 ${cleanTitle}`;
 
                     const content = [
@@ -443,113 +511,61 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     await addTextSource(finalNotebookId, sourceTitle, content, activeIndex);
 
                     // Persister la capture en session pour téléchargement local
-                    const mdContent = [
-                      `${browser.i18n.getMessage('labelSource')} ${sel.pageUrl}`,
-                      `${browser.i18n.getMessage('labelTitle')} ${sel.pageTitle}`,
-                      `${browser.i18n.getMessage('labelCaptureDate')} ${new Date().toLocaleString()}`,
-                      '',
-                      '---',
-                      '',
-                      sel.text
-                    ].join('\n');
-
-                    await saveCapture(mdContent, cleanTitle, 'md');
+                    const saved = await saveCapture(content, cleanTitle, 'md');
 
                     const notebookUrl = buildNotebookUrl(finalNotebookId);
                     notifyUI("STATUS_UPDATE", {
                         i18nKey: "statusImportedSelection",
                         status: "success",
                         linkUrl: notebookUrl,
-                        showDownload: true
+                        showDownload: saved,
+                        captureFormat: "md"
                     });
 
                     browser.notifications.create({
                         type: "basic",
                         iconUrl: browser.runtime.getURL("icons/icon.svg"),
                         title: browser.i18n.getMessage("extensionName"),
-                        message: browser.i18n.getMessage("notifSuccessMsg").replace("{title}", cleanTitle).replace("{format}", browser.i18n.getMessage('selectionFallbackTitle'))
+                        message: browser.i18n.getMessage("notifSuccessMsg")
+                            .replace("{title}", cleanTitle)
+                            .replace("{format}", browser.i18n.getMessage('selectionFallbackTitle'))
                     });
 
-                    // BLQ-ROB-1 : Résolution de la promesse popup
                     sendResponse({ status: "success" });
-                } catch (err) {
-                    const isApiChanged = err instanceof RpcApiChangedError;
-                    notifyUI("STATUS_UPDATE", {
-                        status: "error",
-                        i18nKey: isApiChanged ? "errorApiChanged" : "errSelectionFailed",
-                        code: isApiChanged ? "API_CHANGED" : "UNKNOWN"
-                    });
-                    // BLQ-ROB-1 : Résolution d'erreur pour débloquer la promesse popup
-                    sendResponse(errorResponse("errSelectionFailed", "UNKNOWN", err));
-                } finally {
-                    setCapturing(false);
+                    return;
                 }
-            })();
-        } else {
-            // Formats classiques : PDF, MD, URL, Screenshot, Direct
-            setCapturing(true);
-            (async () => {
+
+                // Formats classiques : PDF, MD, URL, Screenshot, Direct, Drive
                 const format = message.format || "pdf";
                 const scripts = INJECTION_PIPELINE[format] ?? [];
 
                 // BLQ-ROB-2 : Résolution déterministe de l'onglet cible dès le début du traitement
                 const tabs = await browser.tabs.query({ active: true, currentWindow: true });
                 if (tabs.length === 0) {
-                    setCapturing(false);
-                    const errMsg = "Aucun onglet actif trouvé.";
-                    sendResponse(errorResponse("errWorkflowFailed", "UNKNOWN", errMsg));
+                    sendResponse(errorResponse("errWorkflowFailed", "UNKNOWN", "Aucun onglet actif trouvé."));
                     return;
                 }
                 const targetTab = tabs[0];
 
                 if (scripts.length > 0) {
-                    try {
-                        await injectScriptsSequentially(targetTab.id, scripts);
-                    } catch (err) {
-                        if (err instanceof InjectionError) {
-                            setCapturing(false);
-                            sendResponse({
-                                status: "error",
-                                code: "INJECTION_FAILED",
-                                i18nKey: "errInjectionFailed"
-                            });
-                            return;
-                        }
-                        setCapturing(false);
-                        throw err;
-                    }
+                    await injectScriptsSequentially(targetTab.id, scripts);
                 }
 
-                executeCaptureAndUploadWorkflow(message.notebookId, format, message.intentNote, targetTab)
-                    .then(() => {
-                        // BLQ-ROB-1 : Résolution systématique de la promesse popup
-                        sendResponse({ status: "success" });
-                    })
-                    .catch(err => {
-                        const isApiChanged = err instanceof RpcApiChangedError;
-                        notifyUI("STATUS_UPDATE", {
-                            status: "error",
-                            i18nKey: isApiChanged ? "errorApiChanged" : "errWorkflowFailed",
-                            code: isApiChanged ? "API_CHANGED" : "UNKNOWN"
-                        });
-                        // BLQ-ROB-1 : Résolution d'erreur pour débloquer la promesse popup
-                        sendResponse(errorResponse("errWorkflowFailed", "UNKNOWN", err));
-                    })
-                    .finally(() => {
-                        setCapturing(false);
-                    });
-            })().catch(err => {
-                setCapturing(false);
-                const isApiChanged = err instanceof RpcApiChangedError;
+                await executeCaptureAndUploadWorkflow(message.notebookId, format, message.intentNote, targetTab);
+                sendResponse({ status: "success" });
+            } catch (err) {
+                const defaultKey = message.format === 'selection' ? "errSelectionFailed" : "errWorkflowFailed";
+                const classified = classifyError(err, defaultKey, "UNKNOWN");
                 notifyUI("STATUS_UPDATE", {
                     status: "error",
-                    i18nKey: isApiChanged ? "errorApiChanged" : "errWorkflowFailed",
-                    code: isApiChanged ? "API_CHANGED" : "UNKNOWN"
+                    i18nKey: classified.i18nKey,
+                    code: classified.code
                 });
-                // BLQ-ROB-1 : Résolution de secours
-                sendResponse(errorResponse("errWorkflowFailed", "UNKNOWN", err));
-            });
-        }
+                sendResponse(errorResponse(defaultKey, "UNKNOWN", err));
+            } finally {
+                await releaseCaptureLock();
+            }
+        })();
         return true;
     }
 
@@ -576,6 +592,7 @@ function notifyUI(action, payload) {
  * le ferme dès que la réponse est reçue ou que l'opération échoue.
  */
 browser.runtime.onConnect.addListener((port) => {
+    if (port.sender && port.sender.tab) return;
     if (port.name !== 'popup-keepalive') return;
     // Pas besoin d'écouter de messages — la connexion ouverte suffit à maintenir le SW actif
     port.onDisconnect.addListener(() => {
@@ -605,7 +622,7 @@ async function buildCaptureContext(targetNotebookId, intentNote, activeIndex, co
     }
     const pageTitle = activeTab.title || "Capture";
     const pageUrl = activeTab.url;
-    const cleanTitle = pageTitle.replace(/[<>:"/\\|?*]/g, '').replace(/\s+/g, ' ').trim().substring(0, 100);
+    const cleanTitle = sanitizeFilenameTitle(pageTitle, "capture", 100);
     let finalNotebookId = targetNotebookId;
     if (finalNotebookId === "CREATE_NEW") {
         notifyUI("STATUS_UPDATE", { i18nKey: "statusCreatingNb", status: "info" });
@@ -623,15 +640,16 @@ async function buildCaptureContext(targetNotebookId, intentNote, activeIndex, co
  */
 function notifySuccess(cleanTitle, format) {
     const formatLabels = {
-        pdf: "PDF",
-        pdf_rich: "PDF+",
-        pdf_images: "PDF Images",
-        md: "Markdown",
-        md_rich: "Markdown+",
-        url: "URL",
-        screenshot: "Screenshot",
-        screenshot_full: "Screenshot Page",
-        direct: browser.i18n.getMessage('formatLabelDirect')
+        pdf:             browser.i18n.getMessage('btnPdf') || "PDF",
+        pdf_rich:        browser.i18n.getMessage('btnPdfRich') || "PDF+",
+        pdf_images:      browser.i18n.getMessage('btnPdfImages') || "PDF Img",
+        md:              browser.i18n.getMessage('btnMarkdown') || "Markdown",
+        md_rich:         browser.i18n.getMessage('btnMdRich') || "Markdown+",
+        url:             browser.i18n.getMessage('btnUrl') || "URL",
+        screenshot:      browser.i18n.getMessage('btnScreenshot') || "Screenshot",
+        screenshot_full: browser.i18n.getMessage('btnScreenshotFull') || "Page",
+        drive:           browser.i18n.getMessage('btnDrive') || "Drive",
+        direct:          browser.i18n.getMessage('formatLabelDirect') || "Direct"
     };
     browser.notifications.create({
         type: "basic",
@@ -845,7 +863,7 @@ async function handlePdfImages(ctx) {
     }
 
     const base64Pdf = response.payload;
-    await saveCapture(base64Pdf, cleanTitle, "pdf");
+    const saved = await saveCapture(base64Pdf, cleanTitle, "pdf");
 
     notifyUI("STATUS_UPDATE", { i18nKey: "statusCheckQuota", status: "info" });
     if (base64Pdf.length > MAX_BASE64_SIZE_BYTES) {
@@ -860,7 +878,8 @@ async function handlePdfImages(ctx) {
         i18nKey: "statusImportedPdf",
         status: "success",
         linkUrl: notebookUrl,
-        showDownload: true
+        showDownload: saved,
+        captureFormat: "pdf"
     });
     notifySuccess(cleanTitle, "pdf_images");
 }
@@ -903,7 +922,7 @@ async function handleDirect(ctx) {
     if (!fileResponse.ok) throw new Error(`Échec téléchargement: HTTP ${fileResponse.status}`);
 
     const fileBlob = await fileResponse.blob();
-    const mimeType = fileBlob.type || 'application/octet-stream';
+    const mimeType = (fileBlob.type || 'application/octet-stream').split(';')[0].trim().toLowerCase();
     const typeInfo = DIRECT_IMPORT_TYPES[mimeType];
     const ext = typeInfo ? typeInfo.ext : '';
     const directFilename = `${cleanTitle}${ext}`;
@@ -912,7 +931,8 @@ async function handleDirect(ctx) {
         throw new Error("Upload refusé : Le fichier dépasse la limite de 200 MB.");
     }
 
-    notifyUI("STATUS_UPDATE", { i18nKey: "statusUploadFile", i18nSubs: { ext: ext.replace('.', '').toUpperCase() || 'fichier' }, status: "info" });
+    const extLabel = ext.replace('.', '').toUpperCase() || 'FILE';
+    notifyUI("STATUS_UPDATE", { i18nKey: "statusUploadFile", i18nSubs: [extLabel], status: "info" });
     await uploadFileBlob(finalNotebookId, fileBlob, directFilename, activeIndex);
 
     const notebookUrl = buildNotebookUrl(finalNotebookId);
@@ -1031,7 +1051,7 @@ async function handleContent(ctx, format) {
     if (response?.status !== "SUCCESS") throw new Error("Erreur Content Script : " + response?.error);
 
     const resolvedCleanTitle = (typeof response.resolvedTitle === 'string' && response.resolvedTitle.trim())
-        ? response.resolvedTitle.replace(/[<>:"/\\|?*]/g, '').replace(/\s+/g, ' ').trim().substring(0, 100)
+        ? sanitizeFilenameTitle(response.resolvedTitle, cleanTitle, 100)
         : '';
     const effectiveTitle = resolvedCleanTitle || cleanTitle;
 
@@ -1039,7 +1059,7 @@ async function handleContent(ctx, format) {
     const capturedFormat = response.format || format;
     const isMarkdown = capturedFormat === "md" || capturedFormat === "md_rich";
 
-    await saveCapture(capturedData, effectiveTitle, isMarkdown ? "md" : "pdf");
+    const saved = await saveCapture(capturedData, effectiveTitle, isMarkdown ? "md" : "pdf");
 
     if (isMarkdown) {
         notifyUI("STATUS_UPDATE", { i18nKey: "statusSendMarkdown", status: "info" });
@@ -1050,7 +1070,8 @@ async function handleContent(ctx, format) {
             i18nKey: "statusImportedMarkdown",
             status: "success",
             linkUrl: notebookUrl,
-            showDownload: true
+            showDownload: saved,
+            captureFormat: "md"
         });
         notifySuccess(effectiveTitle, capturedFormat);
 
@@ -1069,7 +1090,8 @@ async function handleContent(ctx, format) {
             i18nKey: "statusImportedPdf",
             status: "success",
             linkUrl: notebookUrl,
-            showDownload: true
+            showDownload: saved,
+            captureFormat: "pdf"
         });
         notifySuccess(effectiveTitle, capturedFormat);
     }

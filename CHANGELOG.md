@@ -4,7 +4,7 @@ Toutes les modifications majeures apportées au projet **Magic Clipper for Gemin
 
 ---
 
-## [v6.4.0] — 2026-12-17
+## [v6.4.0] — 2026-12-18
 
 ### Added
 - **Extraction Webmail Intelligente (`src/content/webmail_extractor.js`, `injection.js`, `serializer.js`, `orchestrator.js`, `background.js`)** :
@@ -22,7 +22,12 @@ Toutes les modifications majeures apportées au projet **Magic Clipper for Gemin
 
 ### Security
 - **Images inline same-origin (`PDF+`) & préservation SEC-1** : sérialisation locale en mémoire via `<canvas>` pour les images embarquées same-origin déjà chargées dans les webmails, conservant `FETCH_IMAGE` strictement en `credentials: 'omit'` et sans affaiblir le filtrage anti-SSRF.
-- **Cloisonnement & Confidentialité Webmail** : filtrage systématique des barres latérales, libellés privés, panneaux Chat, aperçus/suggestions IA, zones de rédaction `[contenteditable="true"]` et pixels de tracking (`cleardot.gif`, `1x1`, badges de sécurité).
+- **Cloisonnement & Confidentialité Webmail** : filtrage systématique des barres latérales, libellés privés, panneaux Chat, aperçus/suggestions IA, zones de rédaction `[contenteditable="true"], [role="textbox"]` et pixels de tracking (`cleardot.gif`, `1x1`, pixels CSS inline, images SVG `data:`).
+- **Consolidation Sécurité, Robustesse & Accessibilité (`/code-audit` + `/swarm`)** :
+  - **Anti-SSRF & Validation MIME (`detection.js`, `background.js`)** : couverture CGNAT `100.64.0.0/10`, `0.0.0.0/8`, `*.localhost`, point final DNS, IPv6 compressé/mappé (`::ffff:`, `::7f00:1`, `fc00::/7`, `fe80::/10`), liste blanche raster (exclusion SVG), plafond 20 Mo sur `FETCH_IMAGE` et suppression définitive du fallback `file://`.
+  - **Assainissement DOM & IPC (`webmail_extractor.js`, `serializer.js`, `auth_personal.js`, `rpc_client.js`, `background.js`)** : purge `on*`/`javascript:`/`vbscript:`/`data:image/svg+xml` avant `importNode()`, validation stricte du payload IPC et de l'émetteur `onConnect`, suppression du fallback `storage.local` et du header interdit `User-Agent`, invalidation cache CSRF sur `400/401/403` ou redirection Google, vérification `x-goog-upload-status: final`, et suppression du fichier mort `auth_workspace.js`.
+  - **Persistance MV3 & Verrouillage (`capture_store.js`, `injection.js`, `orchestrator.js`)** : `acquireCaptureLock()` / `releaseCaptureLock()` et `nwc_pending_selection` en `browser.storage.session` (TTL 240 s), reprise `QuotaExceededError`, et sentinelle `nwcorchestrator` avec pré-injection dans `INJECTION_PIPELINE`.
+  - **Accessibilité WCAG 2.1 AA & i18n (`icons/icon.svg`, `popup.*`, `utils.js`, `_locales/`)** : icône `icon.svg` rendue strictement carrée (zéro `ICON_NOT_SQUARE`), conformité *Label in Name* sur tous les boutons de format dans les 7 locales, navigation clavier `Home`/`End`/`aria-disabled` sans piège de focus, `<button class="download-link">`, contrastes Light/Dark renforcés, substitution `$EXT$`/`$COUNT$` insensible à la casse en `gcf` (`utils.js`) et bornage `colspan`/fences/hard-breaks dans `pdf_generator.js` & `md_generator.js`.
 
 ---
 
@@ -60,6 +65,10 @@ Toutes les modifications majeures apportées au projet **Magic Clipper for Gemin
 ---
 
 ## [v6.3.1] — 2026-10-25
+
+### Added
+- **Localisation Portugaise Complète (`pt`)** : prise en charge intégrale des 7 langues (`en`, `fr`, `de`, `es`, `pt`, `vi`, `gcf`).
+- **Barre d'outils personnalisable (`⚙️`) & Nouveaux Modes** : affichage configurable de 2 à 4 modes parmi 8 (`pdf`, `pdf_rich`, `pdf_images`, `md`, `md_rich`, `url`, `screenshot`, `screenshot_full`), 14 icônes vectorielles SVG adaptatives Jour/Nuit et captures PNG pleine page natives.
 
 ---
 

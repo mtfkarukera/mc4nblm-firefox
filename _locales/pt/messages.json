@@ -19,16 +19,12 @@
     "message": "Pesquisar cadernos...",
     "description": "Placeholder for Fast Research input"
   },
-  "popupLabelLocale": {
-    "message": "Idioma",
-    "description": "Label for the language selector"
-  },
   "btnPdf": {
     "message": "PDF",
     "description": "Button label — export as PDF"
   },
   "btnPdfAriaLabel": {
-    "message": "Exportar página como PDF e importar para o Gemini Notebook",
+    "message": "PDF — Exportar página como PDF e importar para o Gemini Notebook",
     "description": "Accessible label for the PDF button"
   },
   "btnMarkdown": {
@@ -36,7 +32,7 @@
     "description": "Button label — export as Markdown"
   },
   "btnMarkdownAriaLabel": {
-    "message": "Exportar página como Markdown e importar para o Gemini Notebook",
+    "message": "MD — Exportar página como Markdown e importar para o Gemini Notebook",
     "description": "Accessible label for the Markdown button"
   },
   "btnUrl": {
@@ -44,7 +40,7 @@
     "description": "Button label — send URL"
   },
   "btnUrlAriaLabel": {
-    "message": "Enviar URL direta para o Gemini Notebook",
+    "message": "URL — Enviar URL direta para o Gemini Notebook",
     "description": "Accessible label for the URL button"
   },
   "btnScreenshot": {
@@ -52,7 +48,7 @@
     "description": "Button label — capture screenshot"
   },
   "btnScreenshotAriaLabel": {
-    "message": "Capturar imagem e importar para o Gemini Notebook",
+    "message": "Tela — Capturar imagem e importar para o Gemini Notebook",
     "description": "Accessible label for the Screenshot button"
   },
   "btnDirect": {
@@ -60,7 +56,7 @@
     "description": "Button label — direct file import"
   },
   "btnDirectAriaLabel": {
-    "message": "Importar arquivo diretamente para o Gemini Notebook",
+    "message": "Importação Direta — Importar arquivo diretamente para o Gemini Notebook",
     "description": "Accessible label for the Direct Import button"
   },
   "btnDrive": {
@@ -68,7 +64,7 @@
     "description": "Button label — Google Drive import"
   },
   "btnDriveAriaLabel": {
-    "message": "Importar do Google Drive",
+    "message": "Google Drive — Importar do Google Drive",
     "description": "Accessible label for the Google Drive button"
   },
   "intentNoteLabelVisible": {
@@ -78,28 +74,6 @@
   "intentNotePlaceholder": {
     "message": "Opcional: descreva sua intenção de pesquisa...",
     "description": "Placeholder for research intention textarea"
-  },
-  "statusCapturing": {
-    "message": "Capturando…",
-    "description": "Status text while capturing"
-  },
-  "statusUploading": {
-    "message": "Enviando… ($PERCENT$%)",
-    "description": "Status text during upload with percentage",
-    "placeholders": {
-      "PERCENT": {
-        "content": "$1",
-        "example": "42"
-      }
-    }
-  },
-  "statusSuccess": {
-    "message": "Importado com sucesso ✓",
-    "description": "Status text on successful import"
-  },
-  "statusProcessing": {
-    "message": "Processando…",
-    "description": "Status text while processing document"
   },
   "errorApiChanged": {
     "message": "A API do Gemini Notebook foi alterada. Uma atualização é necessária.",
@@ -124,10 +98,6 @@
   "errorUnknown": {
     "message": "Ocorreu um erro desconhecido. Verifique o console.",
     "description": "Fallback generic error message"
-  },
-  "menuContextImportSelection": {
-    "message": "Importar seleção para o Gemini Notebook",
-    "description": "Context menu item label for selected text"
   },
   "popupLabelFormat": {
     "message": "Formato de importação",
@@ -158,7 +128,7 @@
     "description": "Status text after file download completes"
   },
   "statusConnected": {
-    "message": "Conectado ({type})",
+    "message": "Conectado",
     "description": "Badge showing authentication status"
   },
   "statusDisconnected": {
@@ -225,29 +195,9 @@
     "message": "Ocorreu um erro.",
     "description": "Short generic error text"
   },
-  "apiChanged": {
-    "message": "A API do Gemini Notebook foi atualizada pelo Google. Uma atualização da extensão é necessária.",
-    "description": "Detailed error when Google updates the API"
-  },
-  "sessionExpired": {
-    "message": "Sessão expirada. Faça login novamente em notebooklm.google.com.",
-    "description": "Detailed error when session cookies expire"
-  },
-  "uploadSessionFailed": {
-    "message": "Falha no envio: não foi possível obter uma sessão de upload.",
-    "description": "Error when Scotty upload initialization fails"
-  },
   "timeout": {
     "message": "A solicitação expirou. Verifique sua conexão e tente novamente.",
     "description": "Detailed timeout message"
-  },
-  "unexpectedError": {
-    "message": "Ocorreu um erro inesperado. Verifique o console para mais detalhes.",
-    "description": "Detailed fallback error message"
-  },
-  "errFileReader": {
-    "message": "Falha na leitura do arquivo.",
-    "description": "Error when FileReader cannot read local content"
   },
   "errNoCapture": {
     "message": "Nenhuma captura disponível.",
@@ -306,8 +256,14 @@
     "description": "Status while downloading remote file for direct import"
   },
   "statusUploadFile": {
-    "message": "⚡ Enviando {ext}...",
-    "description": "Status while uploading direct file to notebook"
+    "message": "⚡ Enviando $EXT$...",
+    "description": "Status while uploading direct file to notebook",
+    "placeholders": {
+      "ext": {
+        "content": "$1",
+        "example": "PDF"
+      }
+    }
   },
   "statusImportedFile": {
     "message": "✅ Arquivo importado diretamente!",
@@ -377,10 +333,6 @@
     "message": "Ocorreu um erro durante a importação. Verifique o console.",
     "description": "General workflow failure message"
   },
-  "errInjectionFailed": {
-    "message": "Não é possível ativar o clipper nesta página (sistema ou restrita).",
-    "description": "Error when executeScript is denied"
-  },
   "popupTitleAccountSwitcher": {
     "message": "Trocar de conta Google",
     "description": "Label for Google account switcher dropdown"
@@ -418,7 +370,7 @@
     "description": "Tooltip for Direct Import button"
   },
   "btnClearSelectionTitle": {
-    "message": "Cancelar",
+    "message": "Cancelar seleção",
     "description": "Tooltip for cancel selection button"
   },
   "metaUntitledDocument": {
@@ -498,7 +450,7 @@
     "description": "Short label for Rich PDF format button"
   },
   "btnPdfRichAriaLabel": {
-    "message": "Formato PDF rico com imagens e código",
+    "message": "PDF+ — Formato PDF rico com imagens e código",
     "description": "Accessible label for Rich PDF button"
   },
   "btnPdfRichTitle": {
@@ -510,7 +462,7 @@
     "description": "Short label for Image PDF format button"
   },
   "btnPdfImagesAriaLabel": {
-    "message": "Formato PDF visual de página inteira",
+    "message": "PDF Img — Formato PDF visual de página inteira",
     "description": "Accessible label for Image PDF button"
   },
   "btnPdfImagesTitle": {
@@ -522,7 +474,7 @@
     "description": "Short label for Rich Markdown format button"
   },
   "btnMdRichAriaLabel": {
-    "message": "Formato Markdown rico com links e imagens",
+    "message": "MD+ — Formato Markdown rico com links e imagens",
     "description": "Accessible label for Rich Markdown button"
   },
   "btnMdRichTitle": {
@@ -534,7 +486,7 @@
     "description": "Short label for Full-Page screenshot format button"
   },
   "btnScreenshotFullAriaLabel": {
-    "message": "Captura de tela PNG da página inteira",
+    "message": "Página — Captura de tela PNG da página inteira",
     "description": "Accessible label for Full-Page screenshot button"
   },
   "btnScreenshotFullTitle": {
@@ -646,5 +598,19 @@
   },
   "metaEmailQuoteDedup": {
     "message": "[Citação da mensagem anterior já incluída acima]"
+  },
+  "popupLabelNotebookList": {
+    "message": "Lista de cadernos",
+    "description": "Rótulo acessível para a lista de cadernos"
+  },
+  "selectionWordsCount": {
+    "message": "$COUNT$ palavras",
+    "description": "Contagem de palavras exibida no banner de seleção capturada",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
   }
 }

@@ -265,12 +265,9 @@ export function validateAndExtractRpcResponse(rawResponse, rpcId) {
  */
 export async function sendBatchExecute(rpcId, jsonArgs, authuserIndex = 0, sourcePath = '/') {
     const csrfKey = `nblm_csrf_${authuserIndex}`;
-    // Sécurité (SEC-03) : Lecture en mémoire volatile (storage.session) avec fallback rétro-compatible
-    let data = await browser.storage.session.get(['nblm_personal_cookie', csrfKey, 'nblm_csrf']);
-    if (!data.nblm_personal_cookie || !(data[csrfKey] || data.nblm_csrf)) {
-        const localData = await browser.storage.local.get(['nblm_personal_cookie', csrfKey, 'nblm_csrf']);
-        data = { ...localData, ...data };
-    }
+    const csrfTsKey = `nblm_csrf_ts_${authuserIndex}`;
+    // Sécurité (SEC-03) : Lecture exclusive en mémoire volatile (storage.session)
+    const data = await browser.storage.session.get(['nblm_personal_cookie', csrfKey, 'nblm_csrf']);
     const csrfToken = data[csrfKey] || data.nblm_csrf;
     if (!data.nblm_personal_cookie || !csrfToken) {
         throw new Error("Authentification personnelle non finalisée.");
@@ -295,12 +292,18 @@ export async function sendBatchExecute(rpcId, jsonArgs, authuserIndex = 0, sourc
     });
 
     if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
+        if (response.status === 400 || response.status === 401 || response.status === 403) {
+            const keysToClear = [csrfKey, csrfTsKey, 'nblm_csrf', 'nblm_csrf_ts'];
+            if (response.status === 401 || response.status === 403) {
+                keysToClear.push('nblm_personal_cookie');
+            }
             await Promise.all([
-                browser.storage.session.remove(['nblm_personal_cookie', csrfKey, 'nblm_csrf']).catch(() => {}),
-                browser.storage.local.remove(['nblm_personal_cookie', csrfKey, 'nblm_csrf']).catch(() => {})
+                browser.storage.session.remove(keysToClear).catch(() => {}),
+                browser.storage.local.remove(keysToClear).catch(() => {})
             ]);
-            throw new Error("Jeton RPC rejeté (401/403). Veuillez rafraîchir votre session NotebookLM.");
+            if (response.status === 401 || response.status === 403) {
+                throw new Error("Jeton RPC rejeté (401/403). Veuillez rafraîchir votre session NotebookLM.");
+            }
         }
         throw new Error(`Erreur réseau batchexecute: ${response.status}`);
     }
@@ -331,7 +334,7 @@ export async function listPersonalNotebooks(authuserIndex = 0) {
     const result = await sendBatchExecute(rpcId, [null, 1, null, [2]], authuserIndex);
     
     if (!result || !Array.isArray(result)) {
-        console.warn('[MC] Réponse inattendue pour LIST_NOTEBOOKS:', result);
+        console.warn('[MC] Réponse inattendue pour LIST_NOTEBOOKS (type:', typeof result, ')');
         return [];
     }
     
@@ -598,12 +601,8 @@ function resolveUploadContentType(blob, filename) {
 export async function uploadBlob(notebookId, blob, filename, authuserIndex = 0) {
 
     const csrfKey = `nblm_csrf_${authuserIndex}`;
-    // Sécurité (SEC-03) : Lecture en mémoire volatile (storage.session) avec fallback rétro-compatible
-    let data = await browser.storage.session.get(['nblm_personal_cookie', csrfKey, 'nblm_csrf']);
-    if (!data.nblm_personal_cookie || !(data[csrfKey] || data.nblm_csrf)) {
-        const localData = await browser.storage.local.get(['nblm_personal_cookie', csrfKey, 'nblm_csrf']);
-        data = { ...localData, ...data };
-    }
+    // Sécurité (SEC-03) : Lecture exclusive en mémoire volatile (storage.session)
+    const data = await browser.storage.session.get(['nblm_personal_cookie', csrfKey, 'nblm_csrf']);
     const csrfToken = data[csrfKey] || data.nblm_csrf;
     if (!data.nblm_personal_cookie || !csrfToken) {
         throw new Error("Authentification personnelle non finalisée.");
@@ -702,6 +701,11 @@ export async function uploadBlob(notebookId, blob, filename, authuserIndex = 0) 
 
     if (!finalizeResponse.ok) {
         throw new Error(`Échec upload fichier: HTTP ${finalizeResponse.status}`);
+    }
+
+    const uploadStatus = finalizeResponse.headers.get('x-goog-upload-status');
+    if (uploadStatus && uploadStatus.toLowerCase() !== 'final') {
+        throw new Error(`Échec finalisation upload Scotty (statut: ${uploadStatus}).`);
     }
 
     return true;

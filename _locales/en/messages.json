@@ -19,16 +19,12 @@
     "message": "Search notebooks...",
     "description": "Placeholder for Fast Research input"
   },
-  "popupLabelLocale": {
-    "message": "Language",
-    "description": "Label for the language selector"
-  },
   "btnPdf": {
     "message": "PDF",
     "description": "Button label — export as PDF"
   },
   "btnPdfAriaLabel": {
-    "message": "Export page as PDF and import into Gemini Notebook",
+    "message": "PDF — Export page as PDF and import into Gemini Notebook",
     "description": "Accessible label for the PDF button"
   },
   "btnMarkdown": {
@@ -36,7 +32,7 @@
     "description": "Button label — export as Markdown"
   },
   "btnMarkdownAriaLabel": {
-    "message": "Export page as Markdown and import into Gemini Notebook",
+    "message": "MD — Export page as Markdown and import into Gemini Notebook",
     "description": "Accessible label for the Markdown button"
   },
   "btnUrl": {
@@ -44,7 +40,7 @@
     "description": "Button label — send URL"
   },
   "btnUrlAriaLabel": {
-    "message": "Send direct URL to Gemini Notebook",
+    "message": "URL — Send direct URL to Gemini Notebook",
     "description": "Accessible label for the URL button"
   },
   "btnScreenshot": {
@@ -52,7 +48,7 @@
     "description": "Button label — capture screenshot"
   },
   "btnScreenshotAriaLabel": {
-    "message": "Capture screenshot and import into Gemini Notebook",
+    "message": "Screen — Capture screenshot and import into Gemini Notebook",
     "description": "Accessible label for the Screenshot button"
   },
   "btnDirect": {
@@ -60,7 +56,7 @@
     "description": "Button label — direct import"
   },
   "btnDirectAriaLabel": {
-    "message": "Directly import file to Gemini Notebook",
+    "message": "Direct Import — Directly import file to Gemini Notebook",
     "description": "Accessible label for the Direct Import button"
   },
   "btnDrive": {
@@ -68,7 +64,7 @@
     "description": "Button label — Google Drive"
   },
   "btnDriveAriaLabel": {
-    "message": "Import from Google Drive",
+    "message": "Google Drive — Import from Google Drive",
     "description": "Accessible label for the Google Drive button"
   },
   "intentNoteLabelVisible": {
@@ -78,28 +74,6 @@
   "intentNotePlaceholder": {
     "message": "Optional: describe your research intention...",
     "description": "Placeholder text for the intent note textarea"
-  },
-  "statusCapturing": {
-    "message": "Capturing…",
-    "description": "Status message when capturing begins"
-  },
-  "statusUploading": {
-    "message": "Uploading… ($PERCENT$%)",
-    "description": "Upload progress message with substitution",
-    "placeholders": {
-      "PERCENT": {
-        "content": "$1",
-        "example": "42"
-      }
-    }
-  },
-  "statusSuccess": {
-    "message": "Imported successfully ✓",
-    "description": "Status message on success"
-  },
-  "statusProcessing": {
-    "message": "Processing…",
-    "description": "Status message during processing"
   },
   "errorApiChanged": {
     "message": "Gemini Notebook API has changed. An update is required.",
@@ -124,10 +98,6 @@
   "errorUnknown": {
     "message": "An unknown error occurred. Check the console.",
     "description": "User-facing error for uncategorized errors"
-  },
-  "menuContextImportSelection": {
-    "message": "Import selection to Gemini Notebook",
-    "description": "Context menu item to import selected text"
   },
   "popupLabelFormat": {
     "message": "Import format",
@@ -158,8 +128,8 @@
     "description": "Label shown after the file has been successfully downloaded"
   },
   "statusConnected": {
-    "message": "Connected ({type})",
-    "description": "Connection status indicator; {type} is the session type"
+    "message": "Connected",
+    "description": "Connection status indicator when signed in"
   },
   "statusDisconnected": {
     "message": "Disconnected",
@@ -225,29 +195,9 @@
     "message": "An error occurred.",
     "description": "Fallback error message for unspecified errors"
   },
-  "apiChanged": {
-    "message": "The Gemini Notebook API has been updated by Google. An extension update is required.",
-    "description": "Error shown when the Gemini Notebook API has changed and the extension needs updating"
-  },
-  "sessionExpired": {
-    "message": "Session expired. Please sign in again at notebooklm.google.com.",
-    "description": "Error shown when the user's session has expired"
-  },
-  "uploadSessionFailed": {
-    "message": "Upload failed: could not obtain an upload session.",
-    "description": "Error shown when the upload session cannot be initialized"
-  },
   "timeout": {
     "message": "Request timed out. Check your connection and try again.",
     "description": "Error shown when a network request exceeds the timeout limit"
-  },
-  "unexpectedError": {
-    "message": "An unexpected error occurred. Check the console for details.",
-    "description": "Fallback error for unexpected exceptions"
-  },
-  "errFileReader": {
-    "message": "File reading failed.",
-    "description": "Error shown when the FileReader API fails to read a file"
   },
   "errNoCapture": {
     "message": "No capture available.",
@@ -306,8 +256,14 @@
     "description": "Status message while the original file is being downloaded"
   },
   "statusUploadFile": {
-    "message": "⚡ Uploading {ext}...",
-    "description": "Status message while a file is being uploaded; {ext} is the file extension"
+    "message": "⚡ Uploading $EXT$...",
+    "description": "Status message while a file is being uploaded; {ext} is the file extension",
+    "placeholders": {
+      "ext": {
+        "content": "$1",
+        "example": "PDF"
+      }
+    }
   },
   "statusImportedFile": {
     "message": "✅ File imported directly!",
@@ -377,10 +333,6 @@
     "message": "An error occurred during import. Check the console for details.",
     "description": "Generic workflow error"
   },
-  "errInjectionFailed": {
-    "message": "Cannot activate the clipper on this page (system or restricted page).",
-    "description": "Error when script injection fails on a restricted page"
-  },
   "popupTitleAccountSwitcher": {
     "message": "Switch Google account",
     "description": "Title of the account switcher panel in the popup"
@@ -418,7 +370,7 @@
     "description": "Tooltip describing the direct file import mode"
   },
   "btnClearSelectionTitle": {
-    "message": "Cancel",
+    "message": "Cancel selection",
     "description": "Tooltip for the cancel/clear selection button"
   },
   "metaUntitledDocument": {
@@ -491,7 +443,7 @@
     "message": "PDF+"
   },
   "btnPdfRichAriaLabel": {
-    "message": "Rich PDF format with images and code"
+    "message": "PDF+ — Rich PDF format with images and code"
   },
   "btnPdfRichTitle": {
     "message": "Full PDF with embedded images, tables, and code blocks"
@@ -500,7 +452,7 @@
     "message": "PDF Img"
   },
   "btnPdfImagesAriaLabel": {
-    "message": "Full-page visual PDF format"
+    "message": "PDF Img — Full-page visual PDF format"
   },
   "btnPdfImagesTitle": {
     "message": "Full-page visual capture sliced into PDF pages"
@@ -509,7 +461,7 @@
     "message": "MD+"
   },
   "btnMdRichAriaLabel": {
-    "message": "Rich Markdown format with links and images"
+    "message": "MD+ — Rich Markdown format with links and images"
   },
   "btnMdRichTitle": {
     "message": "Enriched Markdown (bold, italic, links, images, and tables)"
@@ -518,7 +470,7 @@
     "message": "Page"
   },
   "btnScreenshotFullAriaLabel": {
-    "message": "Full-page PNG screenshot"
+    "message": "Page — Full-page PNG screenshot"
   },
   "btnScreenshotFullTitle": {
     "message": "Capture the entire page as PNG"
@@ -612,5 +564,19 @@
   },
   "metaEmailQuoteDedup": {
     "message": "[Quote from previous message already included above]"
+  },
+  "popupLabelNotebookList": {
+    "message": "Notebooks list",
+    "description": "Accessible label for the notebooks listbox"
+  },
+  "selectionWordsCount": {
+    "message": "$COUNT$ words",
+    "description": "Word count displayed in the captured selection banner",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
   }
 }

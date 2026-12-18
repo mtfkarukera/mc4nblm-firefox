@@ -26,9 +26,10 @@ function flattenTable(tableNode) {
     const cells = Array.from(rowEl.querySelectorAll('th, td'))
       .filter(cell => cell.closest('tr') === rowEl);
 
-    const isHead = (rowEl.parentElement && rowEl.parentElement.tagName.toLowerCase() === 'thead')
-                 || (cells.some(c => c.tagName.toLowerCase() === 'th') && !cells.some(c => c.tagName.toLowerCase() === 'td'));
-    isHeaderRow[r] = isHead;
+    const inThead = Boolean(rowEl.parentElement && rowEl.parentElement.tagName.toLowerCase() === 'thead');
+    const allThCells = cells.some(c => c.tagName.toLowerCase() === 'th') && !cells.some(c => c.tagName.toLowerCase() === 'td');
+    const prevAllHeaders = (r === 0) || isHeaderRow[r - 1];
+    isHeaderRow[r] = inThead || (allThCells && prevAllHeaders);
 
     let col = 0;
 
@@ -39,25 +40,31 @@ function flattenTable(tableNode) {
         col++;
       }
 
-      const colspan = parseInt(cell.getAttribute('colspan'), 10) || 1;
-      const rowspan = parseInt(cell.getAttribute('rowspan'), 10) || 1;
+      const rawColspan = parseInt(cell.getAttribute('colspan'), 10);
+      const rawRowspan = parseInt(cell.getAttribute('rowspan'), 10);
+      const colspan = Number.isFinite(rawColspan) ? Math.min(Math.max(rawColspan, 1), 50) : 1;
+      const rowspan = Number.isFinite(rawRowspan) ? Math.min(Math.max(rawRowspan, 1), 50) : 1;
 
-      const content = cell.textContent.trim()
-                          .replace(/\n/g, ' ')
-                          .replace(/\|/g, '\\|');
+      const content = cell.textContent.trim().replace(/\s+/g, ' ');
 
       grid[r][col] = content;
 
       for (let i = 1; i < colspan; i++) {
-        grid[r][col + i] = "";
+        if (grid[r][col + i] === undefined) {
+          grid[r][col + i] = "";
+        }
       }
 
       const limitRow = Math.min(r + rowspan, rows.length);
       for (let nextR = r + 1; nextR < limitRow; nextR++) {
         grid[nextR] = grid[nextR] || [];
-        grid[nextR][col] = "↓";
+        if (grid[nextR][col] === undefined) {
+          grid[nextR][col] = "↓";
+        }
         for (let i = 1; i < colspan; i++) {
-          grid[nextR][col + i] = "";
+          if (grid[nextR][col + i] === undefined) {
+            grid[nextR][col + i] = "";
+          }
         }
       }
 
@@ -183,7 +190,7 @@ window.ClipperPDFGenerator = {
    * Vérification des quotas NotebookLM (~500 000 mots, 200 MB).
    */
   checkWordCountQuota() {
-    const text = document.body.innerText || "";
+    const text = (document.body && document.body.innerText) || "";
     const wordCount = text.split(/\s+/).filter(w => w.length > 0).length;
     if (wordCount > 490000) {
       throw new Error(`Quota dépassé : ~${wordCount} mots (limite NotebookLM : 500 000).`);
@@ -327,19 +334,26 @@ window.ClipperPDFGenerator = {
           addText(block.text, 9, false, 1, [100, 100, 100]);
           break;
 
-        case 'meta-url':
+        case 'meta-url': {
           doc.setFontSize(9);
           doc.setFont('helvetica', 'normal');
           doc.setTextColor(26, 115, 232);
-          space(5);
-          if (/^https?:\/\//i.test(block.text)) {
-            doc.textWithLink(block.text, m, y, { url: block.text });
-          } else {
-            doc.text(this._sanitizeForPdf(block.text), m, y);
+          const rawUrl = String(block.text || '');
+          const safeUrlLabel = this._sanitizeForPdf(rawUrl) || 'URL';
+          const urlLines = doc.splitTextToSize(safeUrlLabel, uw);
+          for (const uLine of urlLines) {
+            space(5);
+            if (/^https?:\/\//i.test(rawUrl)) {
+              doc.textWithLink(uLine, m, y, { url: rawUrl });
+            } else {
+              doc.text(uLine, m, y);
+            }
+            y += 4.5;
           }
-          y += 6;
+          y += 1.5;
           addRule();
           break;
+        }
 
         case 'h1':
           y += 3;
@@ -528,12 +542,18 @@ window.ClipperPDFGenerator = {
       doc.setFontSize(8.5);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(26, 115, 232);
-      if (/^https?:\/\//i.test(metadata.url)) {
-        doc.textWithLink(metadata.url, m, y, { url: metadata.url });
-      } else {
-        doc.text(this._sanitizeForPdf(metadata.url), m, y);
+      const rawUrl = String(metadata.url);
+      const safeUrlLabel = this._sanitizeForPdf(rawUrl) || 'URL';
+      const urlLines = doc.splitTextToSize(safeUrlLabel, uw);
+      for (const uLine of urlLines) {
+        if (/^https?:\/\//i.test(rawUrl)) {
+          doc.textWithLink(uLine, m, y, { url: rawUrl });
+        } else {
+          doc.text(uLine, m, y);
+        }
+        y += 4.2;
       }
-      y += 5;
+      y += 1;
     }
 
     doc.setDrawColor(180, 180, 180);
@@ -709,8 +729,10 @@ window.ClipperPDFGenerator = {
       if (tag === 'img') {
         const src = node.getAttribute('src') || '';
         if (src.startsWith('data:')) {
-          const w = parseInt(node.getAttribute('width'), 10) || node.naturalWidth || 0;
-          const h = parseInt(node.getAttribute('height'), 10) || node.naturalHeight || 0;
+          const rawW = (node.getAttribute('width') || '').trim();
+          const rawH = (node.getAttribute('height') || '').trim();
+          const w = (rawW && !rawW.includes('%')) ? (parseInt(rawW, 10) || 0) : (node.naturalWidth || 0);
+          const h = (rawH && !rawH.includes('%')) ? (parseInt(rawH, 10) || 0) : (node.naturalHeight || 0);
           blocks.push({ type: 'image', data: src, width: w, height: h });
         }
         return;

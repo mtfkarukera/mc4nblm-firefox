@@ -19,16 +19,12 @@
     "message": "Chèché on kayé...",
     "description": "Placeholder for Fast Research input"
   },
-  "popupLabelLocale": {
-    "message": "Lang",
-    "description": "Label for the language selector"
-  },
   "btnPdf": {
     "message": "PDF",
     "description": "Button label — export as PDF"
   },
   "btnPdfAriaLabel": {
-    "message": "Woté paj-la an PDF é chajé-y adan Gemini Notebook",
+    "message": "PDF — Woté paj-la an PDF é chajé-y adan Gemini Notebook",
     "description": "Accessible label for the PDF button"
   },
   "btnMarkdown": {
@@ -36,7 +32,7 @@
     "description": "Button label — export as Markdown"
   },
   "btnMarkdownAriaLabel": {
-    "message": "Woté paj-la an Markdown é chajé-y adan Gemini Notebook",
+    "message": "MD — Woté paj-la an Markdown é chajé-y adan Gemini Notebook",
     "description": "Accessible label for the Markdown button"
   },
   "btnUrl": {
@@ -44,7 +40,7 @@
     "description": "Button label — send URL"
   },
   "btnUrlAriaLabel": {
-    "message": "Chajé URL-la dirèktèman adan Gemini Notebook",
+    "message": "URL — Chajé URL-la dirèktèman adan Gemini Notebook",
     "description": "Accessible label for the URL button"
   },
   "btnScreenshot": {
@@ -52,7 +48,7 @@
     "description": "Button label — capture screenshot"
   },
   "btnScreenshotAriaLabel": {
-    "message": "Fè on screenshot é chajé-y adan Gemini Notebook",
+    "message": "Ékran — Fè on screenshot é chajé-y adan Gemini Notebook",
     "description": "Accessible label for the Screenshot button"
   },
   "btnDirect": {
@@ -60,7 +56,7 @@
     "description": "Button label — direct import"
   },
   "btnDirectAriaLabel": {
-    "message": "Chajé fichyé-la dirèktèman adan Gemini Notebook",
+    "message": "Chajé dirèk — Chajé fichyé-la dirèktèman adan Gemini Notebook",
     "description": "Accessible label for the Direct Import button"
   },
   "btnDrive": {
@@ -68,7 +64,7 @@
     "description": "Button label — Google Drive"
   },
   "btnDriveAriaLabel": {
-    "message": "Chajé dépi Google Drive",
+    "message": "Google Drive — Chajé dépi Google Drive",
     "description": "Accessible label for the Google Drive button"
   },
   "intentNoteLabelVisible": {
@@ -78,28 +74,6 @@
   "intentNotePlaceholder": {
     "message": "Si'w vlé, di nou ka'w ni lidé fè...",
     "description": "Placeholder text for the intent note textarea"
-  },
-  "statusCapturing": {
-    "message": "Ka kenbé…",
-    "description": "Status message when capturing begins"
-  },
-  "statusUploading": {
-    "message": "Ka chajé… ($PERCENT$%)",
-    "description": "Upload progress message with substitution",
-    "placeholders": {
-      "PERCENT": {
-        "content": "$1",
-        "example": "42"
-      }
-    }
-  },
-  "statusSuccess": {
-    "message": "I byen chajé! ✓",
-    "description": "Status message on success"
-  },
-  "statusProcessing": {
-    "message": "An mannèv…",
-    "description": "Status message during processing"
   },
   "errorApiChanged": {
     "message": "API Gemini Notebook-la chanjé. Fò ou mété-y a jou.",
@@ -125,10 +99,6 @@
     "message": "Nou pa sav ola bab la sa soti. Gadé ka i ka fèt anlè konsòl-la.",
     "description": "User-facing error for uncategorized errors"
   },
-  "menuContextImportSelection": {
-    "message": "Chajé mòso-la sa adan Gemini Notebook",
-    "description": "Context menu item to import selected text"
-  },
   "popupLabelFormat": {
     "message": "An ki jan ou vlé chajé pyès-la ?"
   },
@@ -151,7 +121,7 @@
     "message": "✅ I rivé !"
   },
   "statusConnected": {
-    "message": "Konekte ({type})"
+    "message": "Konekte"
   },
   "statusDisconnected": {
     "message": "Dékonekte"
@@ -205,23 +175,8 @@
   "errGenericOccurred": {
     "message": "On érè rivé."
   },
-  "apiChanged": {
-    "message": "Google chanjé API Gemini Notebook-la. Fò nou aktyalizé èkstansyon-la."
-  },
-  "sessionExpired": {
-    "message": "Sésyon-la fèmé. Viré lyanné anlè notebooklm.google.com."
-  },
-  "uploadSessionFailed": {
-    "message": "Pyès-la pa pati : nou pa ka rivé ni ou sésyon pou voyé pyès-la."
-  },
   "timeout": {
     "message": "Twòp tan. Gadé si'w byen lyanné épi woukoumansé apwé."
-  },
-  "unexpectedError": {
-    "message": "Pooo ! Mi bab mi ! Gadé konsol-la pou konpwann ka i ka fèt."
-  },
-  "errFileReader": {
-    "message": "Nou pa ka rivé li pyès-la."
   },
   "errNoCapture": {
     "message": "Pa ni ayen nou pé chajé, la."
@@ -267,7 +222,13 @@
     "message": "⚡ Nou ka chajé pyès-la..."
   },
   "statusUploadFile": {
-    "message": "⚡ Nou ka chajé {ext}..."
+    "message": "⚡ Nou ka chajé $EXT$...",
+    "placeholders": {
+      "ext": {
+        "content": "$1",
+        "example": "PDF"
+      }
+    }
   },
   "statusImportedFile": {
     "message": "✅ Pyès-la fin chajé !"
@@ -320,10 +281,6 @@
     "message": "On bab rive pandan chajman-an. Gadé konsòl-la pou sav sa ki pasé.",
     "description": "Erè jénéral nan wòkflo chajman"
   },
-  "errInjectionFailed": {
-    "message": "Nou pa ni dwa aktivé klipè-la asi paj-la sa (paj sistèm ében paj fèmen).",
-    "description": "Erè injèksyon skript asi on paj ki fèmen"
-  },
   "popupTitleAccountSwitcher": {
     "message": "Chanjé kont Google"
   },
@@ -352,7 +309,7 @@
     "message": "Enpòté fichyé-la kon i yé"
   },
   "btnClearSelectionTitle": {
-    "message": "Anilé"
+    "message": "Anilé séléksyon-la"
   },
   "metaUntitledDocument": {
     "message": "Dokiman san tit",
@@ -424,7 +381,7 @@
     "message": "PDF+"
   },
   "btnPdfRichAriaLabel": {
-    "message": "Fòma PDF Rich èvè zimaj é kòd"
+    "message": "PDF+ — Fòma PDF Rich èvè zimaj é kòd"
   },
   "btnPdfRichTitle": {
     "message": "PDF konplé èvè zimaj, tablo é blòk kòd"
@@ -433,7 +390,7 @@
     "message": "PDF Img"
   },
   "btnPdfImagesAriaLabel": {
-    "message": "Fòma PDF Zimaj tout paj-la"
+    "message": "PDF Img — Fòma PDF Zimaj tout paj-la"
   },
   "btnPdfImagesTitle": {
     "message": "Kaptir vizyèl a tout paj-la an paj PDF"
@@ -442,7 +399,7 @@
     "message": "MD+"
   },
   "btnMdRichAriaLabel": {
-    "message": "Fòma Markdown Rich èvè lyen é zimaj"
+    "message": "MD+ — Fòma Markdown Rich èvè lyen é zimaj"
   },
   "btnMdRichTitle": {
     "message": "Markdown anrichi (gra, italik, lyen, zimaj é tablo)"
@@ -451,7 +408,7 @@
     "message": "Paj"
   },
   "btnScreenshotFullAriaLabel": {
-    "message": "Kaptir PNG a tout paj-la"
+    "message": "Paj — Kaptir PNG a tout paj-la"
   },
   "btnScreenshotFullTitle": {
     "message": "Kaptiré tout paj-la an PNG"
@@ -545,5 +502,19 @@
   },
   "metaEmailQuoteDedup": {
     "message": "[Sitasyon a mésaj avan-la ja anlè-la]"
+  },
+  "popupLabelNotebookList": {
+    "message": "Lis a kayé-la",
+    "description": "Tit aksesib pou lis a kayé-la"
+  },
+  "selectionWordsCount": {
+    "message": "$COUNT$ mo",
+    "description": "Konbyen mo ki adan tèks-la ou chwazi la",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
   }
 }

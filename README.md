@@ -46,7 +46,7 @@ Pour une description approfondie de la structure interne, du modèle de **Lazy L
 
 Avant d'utiliser l'extension, **chaque compte Google** que vous souhaitez utiliser doit s'être connecté à Gemini Notebook au moins une fois :
 
-1. Rendez-vous sur [notebooklm.google.com](https://notebooklm.google.com/) dans un onglet.
+1. Rendez-vous sur [notebook.google.com](https://notebook.google.com/) dans un onglet.
 2. Assurez-vous que la liste de vos carnets s'affiche.
 3. L'extension détecte automatiquement vos comptes connectés et propose un sélecteur multi-comptes dans la popup.
 

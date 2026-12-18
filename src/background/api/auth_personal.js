@@ -47,11 +47,7 @@ export async function fetchCSRFToken(cookieString, authuserIndex = 0) {
   // ROB-2 / SEC-03 : cache CSRF indexé par compte en mémoire volatile (storage.session)
   const csrfKey = `nblm_csrf_${authuserIndex}`;
   const csrfTsKey = `nblm_csrf_ts_${authuserIndex}`;
-  let stored = await browser.storage.session.get([csrfKey, csrfTsKey]);
-  if (!stored[csrfKey]) {
-    // Fallback transparent si présent en storage.local
-    stored = await browser.storage.local.get([csrfKey, csrfTsKey]);
-  }
+  const stored = await browser.storage.session.get([csrfKey, csrfTsKey]);
   if (stored[csrfKey] && stored[csrfTsKey] && (Date.now() - stored[csrfTsKey] < 5 * 60 * 1000)) {
     return stored[csrfKey];
   }
@@ -60,11 +56,15 @@ export async function fetchCSRFToken(cookieString, authuserIndex = 0) {
   const response = await fetch(`https://notebook.google.com/?authuser=${authuserIndex}`, {
     method: 'GET',
     headers: {
-       'Cookie': cookieString,
-       'User-Agent': navigator.userAgent
+       'Cookie': cookieString
     },
     signal: AbortSignal.timeout(15_000)
   });
+
+  if (response.url && (response.url.includes('accounts.google.com') || response.url.includes('ServiceLogin'))) {
+    await browser.storage.session.remove(['nblm_personal_cookie', csrfKey, csrfTsKey, 'nblm_csrf', 'nblm_csrf_ts']).catch(() => {});
+    throw new Error("Session NotebookLM expirée (redirection authentification).");
+  }
 
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
@@ -93,6 +93,7 @@ export async function fetchCSRFToken(cookieString, authuserIndex = 0) {
     await browser.storage.local.remove([csrfKey, csrfTsKey, 'nblm_csrf', 'nblm_csrf_ts']).catch(() => {});
     return csrfToken;
   } else {
+    await browser.storage.session.remove([csrfKey, csrfTsKey, 'nblm_csrf', 'nblm_csrf_ts']).catch(() => {});
     throw new Error("Token CSRF SNlM0e introuvable sur la page.");
   }
 }
@@ -116,21 +117,11 @@ export async function detectGoogleAccounts(cookieString) {
       const response = await fetch(`https://notebook.google.com/?authuser=${i}`, {
         method: 'GET',
         headers: { 'Cookie': cookieString },
-        redirect: 'manual',  // Ne pas suivre les redirections automatiquement
+        redirect: 'follow', // Suivre les redirections internes et détecter accounts.google.com via response.url
         signal: AbortSignal.timeout(10_000)
       });
 
-      // HTTP 302/303 vers login = ce compte n'existe pas
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get('Location') || '';
-        if (location.includes('accounts.google.com') || location.includes('ServiceLogin')) {
-          break;
-        }
-        // Redirection non-login (ex: HTTPS, dashboard) → on continue
-        continue;
-      }
-
-      // Si la réponse est une redirection suivie automatiquement vers login
+      // Redirection vers login = ce compte n'existe pas ou session expirée
       if (response.url && (response.url.includes('accounts.google.com') || response.url.includes('ServiceLogin'))) {
         break;
       }

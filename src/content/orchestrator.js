@@ -9,66 +9,72 @@
  * - CAPTURE_CONTENT  : déclenche le pipeline PDF ou Markdown (via handleCapture).
  * - GET_SELECTION_HTML : retourne le HTML de la sélection active (menu contextuel).
  */
-browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === "CAPTURE_CONTENT") {
+if (!window.nwcorchestrator) {
+  window.nwcorchestrator = true;
 
-    const format = message.format || "pdf";
-    const intentNote = message.intentNote ?? null;
-    const i18nLabels = message.i18nLabels || {};
+  browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (!message || typeof message !== 'object') return false;
 
-    handleCapture(format, intentNote, i18nLabels)
-      .then(result => sendResponse({
-        status: "SUCCESS",
-        payload: result.payload,
-        resolvedTitle: result.resolvedTitle || null,
-        format: format
-      }))
-      .catch(error => {
-        console.error('[MC] Capture échouée:', error.message || String(error));
+    if (message.action === "CAPTURE_CONTENT") {
+
+      const format = message.format || "pdf";
+      const intentNote = message.intentNote ?? null;
+      const i18nLabels = message.i18nLabels || {};
+
+      handleCapture(format, intentNote, i18nLabels)
+        .then(result => sendResponse({
+          status: "SUCCESS",
+          payload: result.payload,
+          resolvedTitle: result.resolvedTitle || null,
+          format: format
+        }))
+        .catch(error => {
+          console.error('[MC] Capture échouée:', error.message || String(error));
+          sendResponse({ status: "ERROR", error: error.message || String(error) });
+        });
+
+      // return true = on va répondre de manière asynchrone
+      return true;
+    }
+
+    // Assembler une liste de tranches PNG en PDF paginé (mode pdf_images)
+    if (message.action === "GENERATE_PDF_IMAGES") {
+      try {
+        const base64Pdf = window.ClipperPDFGenerator.generateFromImageSlices(
+          message.slices || [],
+          message.metadata || {},
+          message.intentNote ?? null,
+          message.i18nLabels || {}
+        );
+        sendResponse({
+          status: "SUCCESS",
+          payload: base64Pdf,
+          format: "pdf_images"
+        });
+      } catch (error) {
+        console.error('[MC] Génération PDF Images échouée:', error.message || String(error));
         sendResponse({ status: "ERROR", error: error.message || String(error) });
-      });
-
-    // return true = on va répondre de manière asynchrone
-    return true;
-  }
-
-  // Assembler une liste de tranches PNG en PDF paginé (mode pdf_images)
-  if (message.action === "GENERATE_PDF_IMAGES") {
-    try {
-      const base64Pdf = window.ClipperPDFGenerator.generateFromImageSlices(
-        message.slices || [],
-        message.metadata || {},
-        message.intentNote ?? null,
-        message.i18nLabels || {}
-      );
-      sendResponse({
-        status: "SUCCESS",
-        payload: base64Pdf,
-        format: "pdf_images"
-      });
-    } catch (error) {
-      console.error('[MC] Génération PDF Images échouée:', error.message || String(error));
-      sendResponse({ status: "ERROR", error: error.message || String(error) });
+      }
+      return false;
     }
-    return true;
-  }
 
-  // Capturer le HTML de la sélection (demandé par le menu contextuel)
-  if (message.action === "GET_SELECTION_HTML") {
-    const selection = window.getSelection();
-    if (selection && selection.rangeCount > 0) {
-      const range = selection.getRangeAt(0);
-      const fragment = range.cloneContents();
-      const wrapper = document.createElement('div');
-      wrapper.appendChild(fragment);
-      const serializer = new XMLSerializer();
-      sendResponse({ html: serializer.serializeToString(wrapper) });
-    } else {
-      sendResponse({ html: null });
+    // Capturer le HTML de la sélection (demandé par le menu contextuel)
+    if (message.action === "GET_SELECTION_HTML") {
+      const selection = window.getSelection();
+      if (selection && selection.rangeCount > 0) {
+        const range = selection.getRangeAt(0);
+        const fragment = range.cloneContents();
+        const wrapper = document.createElement('div');
+        wrapper.appendChild(fragment);
+        const serializer = new XMLSerializer();
+        sendResponse({ html: serializer.serializeToString(wrapper) });
+      } else {
+        sendResponse({ html: null });
+      }
+      return false;
     }
-    return;
-  }
-});
+  });
+}
 
 /**
  * Orchestre le pipeline de capture complet pour un onglet :
@@ -90,6 +96,9 @@ async function handleCapture(format, intentNote = null, i18nLabels = {}) {
   }
 
   // 2. Préparer un clone du body (utilisé en fallback par le serializer)
+  if (!document.body) {
+    throw new Error('Document sans corps HTML exploitable.');
+  }
   const wrapperClone = document.createElement('div');
   wrapperClone.appendChild(document.body.cloneNode(true));
 

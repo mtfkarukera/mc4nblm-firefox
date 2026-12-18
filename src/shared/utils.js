@@ -54,7 +54,7 @@ export function t(key, substitutions = {}) {
         let i = 0;
         for (const phName of Object.keys(_customMessages[key].placeholders)) {
           if (subs[i] !== undefined) {
-            msg = msg.replace(`$${phName}$`, subs[i]);
+            msg = msg.replace(new RegExp(`\\$${phName}\\$`, 'gi'), String(subs[i]));
           }
           i++;
         }
@@ -156,6 +156,8 @@ export function buildNotebookUrl(notebookId) {
 }
 
 // Export pour le contexte du Content Script (accès via window.ClipperUtils)
-window.ClipperUtils = {
-  parseDriveUrl,
-};
+if (typeof window !== 'undefined') {
+  window.ClipperUtils = {
+    parseDriveUrl,
+  };
+}

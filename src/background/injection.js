@@ -9,6 +9,7 @@
  */
 export const INJECTION_PIPELINE = {
     pdf: [
+        "src/content/orchestrator.js",
         "lib/Readability.js",
         "lib/jspdf.umd.min.js",
         "src/content/webmail_extractor.js",
@@ -16,6 +17,7 @@ export const INJECTION_PIPELINE = {
         "src/content/pdf_generator.js",
     ],
     pdf_rich: [
+        "src/content/orchestrator.js",
         "lib/Readability.js",
         "lib/jspdf.umd.min.js",
         "src/content/webmail_extractor.js",
@@ -23,16 +25,19 @@ export const INJECTION_PIPELINE = {
         "src/content/pdf_generator.js",
     ],
     pdf_images: [
+        "src/content/orchestrator.js",
         "lib/jspdf.umd.min.js",
         "src/content/pdf_generator.js",
     ],
     md: [
+        "src/content/orchestrator.js",
         "lib/Readability.js",
         "src/content/webmail_extractor.js",
         "src/content/serializer.js",
         "src/content/md_generator.js",
     ],
     md_rich: [
+        "src/content/orchestrator.js",
         "lib/Readability.js",
         "src/content/webmail_extractor.js",
         "src/content/serializer.js",
@@ -53,6 +58,7 @@ export const INJECTION_PIPELINE = {
  * pour éviter les doubles injections — sans jamais utiliser eval().
  */
 export const INJECTION_SENTINELS = {
+    "src/content/orchestrator.js": "nwcorchestrator",
     "lib/Readability.js": "Readability",
     "lib/jspdf.umd.min.js": "jspdf",
     "src/content/webmail_extractor.js": "nwcwebmail",

@@ -19,16 +19,12 @@
     "message": "Tìm kiếm sổ tay...",
     "description": "Placeholder for Fast Research input"
   },
-  "popupLabelLocale": {
-    "message": "Ngôn ngữ",
-    "description": "Label for the language selector"
-  },
   "btnPdf": {
     "message": "PDF",
     "description": "Button label — export as PDF"
   },
   "btnPdfAriaLabel": {
-    "message": "Xuất trang dưới dạng PDF và nhập vào Gemini Notebook",
+    "message": "PDF — Xuất trang dưới dạng PDF và nhập vào Gemini Notebook",
     "description": "Accessible label for the PDF button"
   },
   "btnMarkdown": {
@@ -36,7 +32,7 @@
     "description": "Button label — export as Markdown"
   },
   "btnMarkdownAriaLabel": {
-    "message": "Xuất trang dưới dạng Markdown và nhập vào Gemini Notebook",
+    "message": "MD — Xuất trang dưới dạng Markdown và nhập vào Gemini Notebook",
     "description": "Accessible label for the Markdown button"
   },
   "btnUrl": {
@@ -44,7 +40,7 @@
     "description": "Button label — send URL"
   },
   "btnUrlAriaLabel": {
-    "message": "Gửi URL trực tiếp đến Gemini Notebook",
+    "message": "URL — Gửi URL trực tiếp đến Gemini Notebook",
     "description": "Accessible label for the URL button"
   },
   "btnScreenshot": {
@@ -52,7 +48,7 @@
     "description": "Button label — capture screenshot"
   },
   "btnScreenshotAriaLabel": {
-    "message": "Chụp ảnh màn hình và nhập vào Gemini Notebook",
+    "message": "Màn hình — Chụp ảnh màn hình và nhập vào Gemini Notebook",
     "description": "Accessible label for the Screenshot button"
   },
   "btnDirect": {
@@ -68,7 +64,7 @@
     "description": "Button label — Google Drive"
   },
   "btnDriveAriaLabel": {
-    "message": "Nhập từ Google Drive",
+    "message": "Google Drive — Nhập từ Google Drive",
     "description": "Accessible label for the Google Drive button"
   },
   "intentNoteLabelVisible": {
@@ -78,28 +74,6 @@
   "intentNotePlaceholder": {
     "message": "Tùy chọn: mô tả mục đích tìm kiếm của bạn...",
     "description": "Placeholder text for the intent note textarea"
-  },
-  "statusCapturing": {
-    "message": "Đang chụp…",
-    "description": "Status message when capturing begins"
-  },
-  "statusUploading": {
-    "message": "Đang tải lên… ($PERCENT$%)",
-    "description": "Upload progress message with substitution",
-    "placeholders": {
-      "PERCENT": {
-        "content": "$1",
-        "example": "42"
-      }
-    }
-  },
-  "statusSuccess": {
-    "message": "Nhập thành công ✓",
-    "description": "Status message on success"
-  },
-  "statusProcessing": {
-    "message": "Đang xử lý…",
-    "description": "Status message during processing"
   },
   "errorApiChanged": {
     "message": "API Gemini Notebook đã bị thay đổi. Cần phải cập nhật.",
@@ -125,10 +99,6 @@
     "message": "Đã xảy ra lỗi không xác định. Vui lòng kiểm tra bảng điều khiển.",
     "description": "User-facing error for uncategorized errors"
   },
-  "menuContextImportSelection": {
-    "message": "Nhập phần đã chọn vào Gemini Notebook",
-    "description": "Context menu item to import selected text"
-  },
   "popupLabelFormat": {
     "message": "Định dạng"
   },
@@ -151,7 +121,7 @@
     "message": "✅ Đã tải"
   },
   "statusConnected": {
-    "message": "Đã kết nối ({type})"
+    "message": "Đã kết nối"
   },
   "statusDisconnected": {
     "message": "Đã ngắt kết nối"
@@ -205,23 +175,8 @@
   "errGenericOccurred": {
     "message": "Đã xảy ra lỗi."
   },
-  "apiChanged": {
-    "message": "API Gemini Notebook đã được Google cập nhật. Cần cập nhật tiện ích mở rộng."
-  },
-  "sessionExpired": {
-    "message": "Phiên đã hết hạn. Vui lòng đăng nhập lại tại notebooklm.google.com."
-  },
-  "uploadSessionFailed": {
-    "message": "Tải lên thất bại: không thể bắt đầu phiên tải lên."
-  },
   "timeout": {
     "message": "Hết thời gian chờ. Kiểm tra kết nối và thử lại."
-  },
-  "unexpectedError": {
-    "message": "Đã xảy ra lỗi không mong đợi. Kiểm tra bảng điều khiển để biết chi tiết."
-  },
-  "errFileReader": {
-    "message": "Đọc tệp thất bại."
   },
   "errNoCapture": {
     "message": "Không có ảnh chụp nào."
@@ -267,7 +222,13 @@
     "message": "⚡ Đang tải xuống tệp..."
   },
   "statusUploadFile": {
-    "message": "⚡ Đang tải lên {ext}..."
+    "message": "⚡ Đang tải lên $EXT$...",
+    "placeholders": {
+      "ext": {
+        "content": "$1",
+        "example": "PDF"
+      }
+    }
   },
   "statusImportedFile": {
     "message": "✅ Đã nhập tệp trực tiếp!"
@@ -320,10 +281,6 @@
     "message": "Đã xảy ra lỗi trong quá trình nhập. Vui lòng kiểm tra bảng điều khiển.",
     "description": "Lỗi quy trình nhập tổng quát"
   },
-  "errInjectionFailed": {
-    "message": "Không thể kích hoạt clipper trên trang này (trang hệ thống hoặc bị hạn chế).",
-    "description": "Lỗi khi tiêm script trên trang bị hạn chế"
-  },
   "popupTitleAccountSwitcher": {
     "message": "Chuyển đổi tài khoản Google"
   },
@@ -352,7 +309,7 @@
     "message": "Nhập tệp gốc nguyên bản"
   },
   "btnClearSelectionTitle": {
-    "message": "Hủy"
+    "message": "Hủy vùng chọn"
   },
   "metaUntitledDocument": {
     "message": "Tài liệu không có tiêu đề",
@@ -424,7 +381,7 @@
     "message": "PDF+"
   },
   "btnPdfRichAriaLabel": {
-    "message": "Định dạng PDF giàu nội dung có hình ảnh và mã"
+    "message": "PDF+ — Định dạng PDF giàu nội dung có hình ảnh và mã"
   },
   "btnPdfRichTitle": {
     "message": "PDF đầy đủ kèm hình ảnh, bảng biểu và khối mã"
@@ -433,7 +390,7 @@
     "message": "PDF Img"
   },
   "btnPdfImagesAriaLabel": {
-    "message": "Định dạng PDF hình ảnh toàn trang"
+    "message": "PDF Img — Định dạng PDF hình ảnh toàn trang"
   },
   "btnPdfImagesTitle": {
     "message": "Chụp trực quan toàn bộ trang thành các trang PDF"
@@ -442,7 +399,7 @@
     "message": "MD+"
   },
   "btnMdRichAriaLabel": {
-    "message": "Định dạng Markdown giàu nội dung kèm liên kết và ảnh"
+    "message": "MD+ — Định dạng Markdown giàu nội dung kèm liên kết và ảnh"
   },
   "btnMdRichTitle": {
     "message": "Markdown nâng cao (in đậm, in nghiêng, liên kết, ảnh và bảng)"
@@ -451,7 +408,7 @@
     "message": "Trang"
   },
   "btnScreenshotFullAriaLabel": {
-    "message": "Chụp PNG toàn bộ trang"
+    "message": "Trang — Chụp PNG toàn bộ trang"
   },
   "btnScreenshotFullTitle": {
     "message": "Chụp toàn bộ trang dưới dạng PNG"
@@ -545,5 +502,19 @@
   },
   "metaEmailQuoteDedup": {
     "message": "[Trích dẫn từ tin nhắn trước đã có ở trên]"
+  },
+  "popupLabelNotebookList": {
+    "message": "Danh sách sổ tay",
+    "description": "Nhãn trợ năng cho danh sách sổ tay"
+  },
+  "selectionWordsCount": {
+    "message": "$COUNT$ từ",
+    "description": "Số từ hiển thị trong biểu ngữ đoạn chọn đã lưu",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
   }
 }

@@ -209,11 +209,9 @@ window.ClipperSerializer = {
    * Retourne null si Readability est absente, échoue, ou si la rétention est
    * jugée insuffisante — dans ce cas le pipeline bascule sur _cleanDomFallback().
    *
-   * @warning Seuils de rétention : texte 40% || structure 35%
-   * || tables 50%. Trois signaux INDÉPENDANTS (||), jamais
-   * fusionner en &&, jamais descendre texte/structure sous
-   * 40%/35%. Signal tabulaire actif uniquement si
-   * originalTables >= 2.
+   * @warning Seuils de rétention réels : texte < 30 % ET structure < 25 %
+   * OU tables < 50 % (signal tabulaire actif uniquement si originalTables >= 2).
+   * Conserve la tolérance aux sites riches en UI tout en détectant les tronquages.
    *
    * @returns {Object|null} - Objet article Readability ({content, title, byline, siteName, textContent}),
    *                          ou null si l'extraction est rejetée ou échoue.
@@ -350,10 +348,10 @@ window.ClipperSerializer = {
 
     // --- Contenu principal ---
     // SAFE: contentHtml est produit par Mozilla Readability.parse() (sanitisé)
-    // ou par _cleanDomFallback() (nettoyé). On utilise DOMParser au lieu de
-    // innerHTML pour satisfaire la politique AMO de zéro innerHTML.
+    // ou par _cleanDomFallback() (nettoyé). Purge complémentaire avant importNode().
     const contentDiv = document.createElement('div');
     const parsedDoc = new DOMParser().parseFromString(contentHtml, 'text/html');
+    this._sanitizeImportedDom(parsedDoc.body);
     Array.from(parsedDoc.body.childNodes).forEach(child => {
       contentDiv.appendChild(document.importNode(child, true));
     });
@@ -510,6 +508,43 @@ window.ClipperSerializer = {
   },
 
   /**
+   * Purge les balises actives, attributs événementiels inline (on*) et schémas risqués
+   * avant importNode() dans le DOM virtuel.
+   *
+   * @param  {Element} root - Racine à nettoyer in-place.
+   * @returns {void}
+   */
+  _sanitizeImportedDom(root) {
+    if (!root) return;
+    root.querySelectorAll('script, iframe, object, embed').forEach(el => el.remove());
+    const walk = (node) => {
+      if (!node || node.nodeType !== Node.ELEMENT_NODE) return;
+      if (node.attributes) {
+        Array.from(node.attributes).forEach(attr => {
+          const name = (attr.name || '').toLowerCase();
+          const val = String(attr.value || '').trim();
+          if (name.startsWith('on')) {
+            node.removeAttribute(attr.name);
+            return;
+          }
+          if ((name === 'href' || name === 'src' || name === 'action' || name === 'xlink:href') &&
+              /^(?:javascript|vbscript):/i.test(val)) {
+            node.removeAttribute(attr.name);
+            return;
+          }
+          if (name === 'src' && /^data:image\/svg\+xml/i.test(val)) {
+            node.removeAttribute(attr.name);
+          }
+        });
+      }
+      if (node.childNodes && node.childNodes.length > 0) {
+        Array.from(node.childNodes).forEach(walk);
+      }
+    };
+    walk(root);
+  },
+
+  /**
    * Nettoyage DOM étendu pour le mode Fallback (incluant Légifrance / DSFR).
    * Supprime les éléments non-contenu : scripts, styles, iframes, navigation,
    * bannières cookies, éléments masqués. Opère sur un clone — jamais le DOM live.
@@ -518,6 +553,7 @@ window.ClipperSerializer = {
    * @returns {void}
    */
   _cleanDomFallback(clone) {
+    this._sanitizeImportedDom(clone);
     const selectors = [
       'script', 'noscript', 'link[rel="stylesheet"]', 'meta',
       'style', 'iframe', 'video', 'audio', 'canvas',

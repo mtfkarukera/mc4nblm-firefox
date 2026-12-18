@@ -29,7 +29,6 @@ lib/html2pdf.bundle.min.js
 
 # Dev / signing scripts
 sign.sh
-web-ext-config.cjs
 web-ext-artifacts/
 tools/
 

@@ -29,7 +29,7 @@
                   ▼                          ▼
    ┌─────────────────────────────┐   ┌───────────────────────┐
    │    ACTIVE TAB CONTENT       │   │ GOOGLE GEMINI NOTEBOOK│
-   │  orchestrator.js            │   │ notebooklm.google.com │
+   │  orchestrator.js            │   │  notebook.google.com  │
    │  ├── Readability.js         │   └───────────────────────┘
    │  ├── jspdf.umd.min.js       │
    │  ├── webmail_extractor.js   │
@@ -45,13 +45,14 @@
 
 ### 2.1 Background Script (`src/background/`)
 
-- **`background.js`** : Routeur central et chef d'orchestre des 7 pipelines d'import.
+- **`background.js`** : Routeur central et chef d'orchestre des 11 formats d'import (8 modes personnalisables + 3 contextuels).
   - Déclare les scripts en tant qu'Event Page MV3 (`background.scripts` avec `"type": "module"`).
   - Reçoit les messages `START_CAPTURE`, `GET_NOTEBOOKS`, `CLIP_SELECTION`, etc.
   - Résout l'onglet cible `targetTab` de manière déterministe dès l'initiation de la capture (suppression de race condition).
   - Cloisonne strictement les messages d'administration : seules les requêtes provenant de la popup (`!sender.tab`) peuvent exécuter les actions privilégiées.
   - Injecte les scripts de génération à la demande (Lazy Loading).
-  - Proxy les requêtes HTTP d'images (`FETCH_IMAGE`) avec protection SSRF (blocage des IPs privées/loopback et validation `Content-Type: image/*`) et `credentials: 'omit'` (conforme SEC-1).
+  - Proxy les requêtes HTTP d'images (`FETCH_IMAGE`) avec protection SSRF étendu (blocage IP privées/loopback, CGNAT `100.64.0.0/10`, `0.0.0.0/8`, `*.localhost`, point final, IPv6 compressé/mappé), liste blanche stricte des types MIME raster (exclusion SVG), plafond de 20 Mo et `credentials: 'omit'` (conforme SEC-1).
+  - Normalise les erreurs applicatives via `classifyError()` (`API_CHANGED`, `AUTH_EXPIRED`, `UPLOAD_SESSION_MISSING`, `TIMEOUT`, `INJECTION_FAILED`, `UNKNOWN`).
   - Gère les menus contextuels universels ("Clip selection").
 
 - **`api/auth_personal.js`** :
@@ -71,8 +72,8 @@
     - `o4cbdc` : Register upload resumable (template imbriqué 3 éléments #1546 pour fichiers binaires & PNG)
 
 - **`capture_store.js`** :
-  - Gère la mise en cache de la dernière capture en `browser.storage.session` avec protection contre les dépassements de quota (`try/catch`).
-  - Gère le verrou anti-concurrent `captureInProgress` avec auto-reset de sécurité (TTL 3 minutes).
+  - Gère la mise en cache de la dernière capture en `browser.storage.session` avec reprise automatique en cas de `QuotaExceededError`.
+  - Gère le verrou anti-concurrent via `acquireCaptureLock()` / `releaseCaptureLock()` persisté en `browser.storage.session` (`nwc_capture_lock`, TTL de 240 s) et les sélections en attente (`nwc_pending_selection`).
 
 - **`detection.js`** :
   - Détecte dynamiquement le type de contenu de l'onglet actif (Page web, PDF, Image, Média, Google Docs/Sheets/Slides, Fichier Drive hébergé).
@@ -90,12 +91,12 @@
 
 Afin d'optimiser l'empreinte mémoire et respecter les directives de performance Firefox MV3, les content scripts fonctionnent selon un modèle de **Lazy Loading séquentiel** :
 
-1. **Statique** : Seul `orchestrator.js` est injecté au chargement des pages via `manifest.json`.
+1. **Statique & Garde de Secours** : `orchestrator.js` est injecté au chargement des pages via `manifest.json` (`window.nwcorchestrator`), enregistré dans `INJECTION_SENTINELS` et pré-injecté en secours dans `INJECTION_PIPELINE` (utile sur onglets déjà ouverts avant installation).
 2. **À la demande** : Lors du clic sur "Capturer" dans la popup, `background.js` injecte dynamiquement les modules nécessaires via `browser.scripting.executeScript()` :
-   - Pipeline PDF : `lib/Readability.js` ➔ `lib/jspdf.umd.min.js` ➔ `webmail_extractor.js` ➔ `serializer.js` ➔ `pdf_generator.js`
-   - Pipeline Markdown : `lib/Readability.js` ➔ `webmail_extractor.js` ➔ `serializer.js` ➔ `md_generator.js`
+   - Pipeline PDF : `orchestrator.js` ➔ `lib/Readability.js` ➔ `lib/jspdf.umd.min.js` ➔ `webmail_extractor.js` ➔ `serializer.js` ➔ `pdf_generator.js`
+   - Pipeline Markdown : `orchestrator.js` ➔ `lib/Readability.js` ➔ `webmail_extractor.js` ➔ `serializer.js` ➔ `md_generator.js`
      *(En mode `md_rich`, chaque illustration est émise sous la double forme `![alt](url)` + `*[🖼️ alt](url)*` afin que le lecteur `<source-viewer>` de Gemini Notebook — qui filtre les balises `<img>` — affiche un lien bleu cliquable et indexe la légende de l'image).*
-3. **Sentinelles** : Chaque module enregistre une sentinelle sur `window` (ex: `window.nwcwebmail`, `window.nwcserializer`) pour éviter toute réinjection multiple sans utiliser `eval()`.
+3. **Sentinelles & Assainissement DOM** : Chaque module enregistre une sentinelle sur `window` (`window.nwcorchestrator`, `window.nwcwebmail`, `window.nwcserializer`, etc.) pour éviter toute réinjection multiple sans utiliser `eval()`. Avant tout `document.importNode()` ou fallback DOM, `webmail_extractor.js` et `serializer.js` suppriment les attributs d'événements `on*` et neutralisent les schémas `javascript:`, `vbscript:` et `data:image/svg+xml`.
 4. **Extraction Webmail Intelligente (`webmail_extractor.js`)** : Avant d'exécuter `Readability.js`, `serializer.js` interroge `ClipperWebmailExtractor.extract()`. Sur les webmails pris en charge (**Gmail**, **Outlook Web**, **Roundcube**, **Zimbra Classic** bêta), l'extraction s'effectue **100 % localement depuis le DOM** (WYSIWYG sur les seuls messages dépliés, sans mutation de la page hôte ni appel réseau webmail), avec bloc de métadonnées e-mail unifié (`Objet`, `De`, `À`, `Cc`, `Date`, `Pièces jointes`), déduplication conditionnelle à perte zéro des citations imbriquées (3e voie), dépliage des tables HTML de mise en page (`_unwrapLayoutTables()`) préservant les vrais tableaux de données, sérialisation locale `<canvas>` des images inline same-origin en `PDF+` et remontée de `resolvedTitle` comme nom de source/fichier. Hors webmail ou si aucun e-mail n'est ouvert, `extract()` retourne `null` et bascule sans coût sur `Readability.js`.
 5. **Résilience Tables Imbriquées & WinAnsi (`pdf_generator.js`, `md_generator.js`)** : `flattenTable()` filtre strictement les lignes (`<tr>`) et cellules (`<th>`/`<td>`) directes (`closest('table')` / `closest('tr')`) pour éviter toute duplication exponentielle sur les tableaux imbriqués, et `ClipperPDFGenerator._sanitizeForPdf()` normalise les chaînes vers le jeu WinAnsi (transcription des flèches/symboles, repli des lettres latines étendues, suppression des emojis/glyphes PUA et caractères de préheader invisibles) afin d'empêcher le basculement interne UTF-16 de jsPDF.
 
@@ -132,7 +133,7 @@ Afin d'optimiser l'empreinte mémoire et respecter les directives de performance
 - **Conformité CSP MV3** : `script-src 'self'; object-src 'none'`. Aucun `eval()` ou `new Function()`.
 - **Isolation Réseau** : Tous les échanges avec l'API Google Gemini Notebook transitent exclusivement par le background script (exempt CORS). Les content scripts n'effectuent aucun appel réseau direct.
 - **Protection des identifiants** : Les cookies maîtres Google et jetons CSRF sont manipulés en mémoire vive volatile WebExtension (`browser.storage.session`) et ne sont jamais journalisés en console ni persistés sur disque (`storage.local`).
-- **Protection SSRF & Émetteurs** : Le proxy d'images filtre les adresses locales/privées et vérifie le header `Content-Type: image/*`. Le routeur de messages bloque les appels de gestion provenant d'onglets (`sender.tab`).
+- **Protection SSRF, Assainissement DOM & Émetteurs** : Le proxy d'images `FETCH_IMAGE` filtre les adresses locales/privées/CGNAT/IPv6 mappées, impose une liste blanche MIME raster (sans SVG) et un plafond de 20 Mo. Les attributs `on*` et URL dangereuses (`javascript:`, `vbscript:`, `data:image/svg+xml`) sont purgés avant `importNode()`. Le routeur de messages bloque les appels de gestion provenant d'onglets (`sender.tab`) et vérifie `port.sender?.tab` sur `onConnect`.
 
 ---
 

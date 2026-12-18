@@ -10,9 +10,10 @@
   <!-- HEADER -->
   <header class="app-header">
     <div class="logo">
-      <div class="logo-icon" aria-hidden="true"></div>
+      <img src="../../icons/icon.svg" class="logo-icon" alt="" aria-hidden="true" width="20" height="20" />
+      <h1 class="logo-title">Magic Clipper</h1>
     </div>
-    <div class="header-right" style="display: flex; align-items: center; gap: 6px;">
+    <div class="header-right">
       <select id="account-switcher" class="hidden" title="Changer de compte Google" data-i18n-title="popupTitleAccountSwitcher" data-i18n-aria-label="popupTitleAccountSwitcher"></select>
       <div id="auth-status" class="status-badge status-loading" role="status" aria-live="polite" data-i18n="statusConnecting">Connexion...</div>
       <button id="btn-settings" class="settings-btn" type="button" aria-expanded="false" aria-controls="settings-panel" title="Paramètres" data-i18n-title="btnSettingsTitle" data-i18n-aria-label="btnSettingsTitle">
@@ -24,20 +25,20 @@
   <!-- PANNEAU PARAMÈTRES (Masqué par défaut) -->
   <section id="settings-panel" class="settings-panel hidden" aria-labelledby="settings-title">
     <div class="settings-header">
-      <span id="settings-title" class="settings-title">
+      <h2 id="settings-title" class="settings-title">
         <span class="ui-icon icon-settings" aria-hidden="true"></span>
         <span data-i18n="settingsTitle">Paramètres</span>
-      </span>
+      </h2>
       <button id="btn-settings-back" class="settings-back-btn" type="button" data-i18n="btnSettingsBack">← Retour</button>
     </div>
 
     <div class="settings-block settings-modes-block">
       <div class="settings-block-header">
         <span id="settings-modes-title" class="settings-block-title" data-i18n="settingsModesTitle">Modes affichés</span>
-        <span id="settings-modes-counter" class="settings-counter">4 / 4</span>
+        <span id="settings-modes-counter" class="settings-counter" aria-live="polite">4 / 4</span>
       </div>
-      <p class="settings-hint" data-i18n="settingsModesHint">Choisis de 2 à 4 modes à afficher sur la barre principale (URL obligatoire).</p>
-      <div id="settings-modes-list" class="settings-modes-list" role="group" aria-labelledby="settings-modes-title"></div>
+      <p id="settings-modes-hint" class="settings-hint" data-i18n="settingsModesHint">Choisis de 2 à 4 modes à afficher sur la barre principale (URL obligatoire).</p>
+      <div id="settings-modes-list" class="settings-modes-list" role="group" aria-labelledby="settings-modes-title" aria-describedby="settings-modes-hint"></div>
     </div>
 
     <div class="settings-block settings-lang-block">
@@ -49,7 +50,7 @@
   </section>
 
   <!-- VUE PRINCIPALE -->
-  <div id="main-view" class="main-view">
+  <main id="main-view" class="main-view">
     <!-- Bandeau dynamique d'alerte permission (masqué par défaut) -->
     <div id="permission-warning-banner" class="permission-warning-banner hidden" role="alert">
       <div class="permission-banner-header">
@@ -68,60 +69,60 @@
     <section class="research-section">
       <label for="notebook-search" data-i18n="popupLabelSelectNotebook">Vos Carnets</label>
       <div class="input-group">
-        <input type="text" id="notebook-search" placeholder="Rechercher un carnet (Fast Research)..." disabled data-i18n-placeholder="popupPlaceholderSearchNotebook" />
-        <button id="btn-create-notebook" title="Créer un nouveau carnet" data-i18n-title="btnCreateNotebookTitle" data-i18n-aria-label="btnCreateNotebookTitle">+</button>
+        <input type="text" id="notebook-search" placeholder="Rechercher un carnet (Fast Research)..." aria-controls="notebook-list" disabled data-i18n-placeholder="popupPlaceholderSearchNotebook" />
+        <button id="btn-create-notebook" type="button" title="Créer un nouveau carnet" data-i18n-title="btnCreateNotebookTitle" data-i18n-aria-label="btnCreateNotebookTitle">+</button>
       </div>
       
       <!-- Liste des carnets filtrés -->
-      <div id="notebook-list" class="notebook-list" role="listbox" aria-label="Notebooks" data-i18n-aria-label="popupLabelSelectNotebook">
+      <div id="notebook-list" class="notebook-list" role="listbox" aria-label="Liste des carnets" data-i18n-aria-label="popupLabelNotebookList">
           <div class="placeholder-text" data-i18n="loadingNotebooks">Veuillez patienter...</div>
       </div>
     </section>
 
     <!-- FORMAT TOGGLE -->
     <section class="format-section">
-      <label id="format-label" data-i18n="popupLabelFormat">Format d'import</label>
-      <div class="format-toggle" id="format-toggle" role="toolbar" aria-labelledby="format-label">
-        <button class="format-btn" aria-pressed="false" data-format="pdf" title="Texte et tableaux structurés (sans images)" data-i18n-aria-label="btnPdfAriaLabel" data-i18n-title="btnPdfTitle">
+      <span id="format-label" class="section-label" data-i18n="popupLabelFormat">Format d'import</span>
+      <div class="format-toggle" id="format-toggle" role="group" aria-labelledby="format-label">
+        <button class="format-btn" type="button" aria-pressed="false" data-format="pdf" title="Texte et tableaux structurés (sans images)" data-i18n-aria-label="btnPdfAriaLabel" data-i18n-title="btnPdfTitle">
           <span class="ui-icon icon-pdf" aria-hidden="true"></span>
           <span data-i18n="btnPdf">PDF</span>
         </button>
-        <button class="format-btn active" aria-pressed="true" data-format="pdf_rich" title="PDF complet avec images intégrées, tableaux et blocs de code" data-i18n-aria-label="btnPdfRichAriaLabel" data-i18n-title="btnPdfRichTitle">
+        <button class="format-btn active" type="button" aria-pressed="true" data-format="pdf_rich" title="PDF complet avec images intégrées, tableaux et blocs de code" data-i18n-aria-label="btnPdfRichAriaLabel" data-i18n-title="btnPdfRichTitle">
           <span class="ui-icon icon-pdf-rich" aria-hidden="true"></span>
           <span data-i18n="btnPdfRich">PDF+</span>
         </button>
-        <button class="format-btn" aria-pressed="false" data-format="pdf_images" title="Capture visuelle de la page entière découpée en pages PDF" data-i18n-aria-label="btnPdfImagesAriaLabel" data-i18n-title="btnPdfImagesTitle">
+        <button class="format-btn" type="button" aria-pressed="false" data-format="pdf_images" title="Capture visuelle de la page entière découpée en pages PDF" data-i18n-aria-label="btnPdfImagesAriaLabel" data-i18n-title="btnPdfImagesTitle">
           <span class="ui-icon icon-pdf-images" aria-hidden="true"></span>
           <span data-i18n="btnPdfImages">PDF Img</span>
         </button>
-        <button class="format-btn" aria-pressed="false" data-format="md" title="Tables parfaites, ultra-léger, natif Gemini" data-i18n-aria-label="btnMarkdownAriaLabel" data-i18n-title="btnMarkdownTitle">
+        <button class="format-btn" type="button" aria-pressed="false" data-format="md" title="Tables parfaites, ultra-léger, natif Gemini" data-i18n-aria-label="btnMarkdownAriaLabel" data-i18n-title="btnMarkdownTitle">
           <span class="ui-icon icon-md" aria-hidden="true"></span>
           <span data-i18n="btnMarkdown">MD</span>
         </button>
-        <button class="format-btn" aria-pressed="false" data-format="md_rich" title="Markdown enrichi (gras, italique, liens, images et tableaux)" data-i18n-aria-label="btnMdRichAriaLabel" data-i18n-title="btnMdRichTitle">
+        <button class="format-btn" type="button" aria-pressed="false" data-format="md_rich" title="Markdown enrichi (gras, italique, liens, images et tableaux)" data-i18n-aria-label="btnMdRichAriaLabel" data-i18n-title="btnMdRichTitle">
           <span class="ui-icon icon-md-rich" aria-hidden="true"></span>
           <span data-i18n="btnMdRich">MD+</span>
         </button>
-        <button class="format-btn" aria-pressed="false" data-format="url" title="Import instantané — Gemini Notebook scrape la page" data-i18n-aria-label="btnUrlAriaLabel" data-i18n-title="btnUrlTitle">
+        <button class="format-btn" type="button" aria-pressed="false" data-format="url" title="Import instantané — Gemini Notebook scrape la page" data-i18n-aria-label="btnUrlAriaLabel" data-i18n-title="btnUrlTitle">
           <span class="ui-icon icon-url" aria-hidden="true"></span>
           <span data-i18n="btnUrl">URL</span>
         </button>
-        <button class="format-btn" aria-pressed="false" data-format="screenshot" title="Capture la zone visible de l'écran en PNG" data-i18n-aria-label="btnScreenshotAriaLabel" data-i18n-title="btnScreenshotTitle">
+        <button class="format-btn" type="button" aria-pressed="false" data-format="screenshot" title="Capture la zone visible de l'écran en PNG" data-i18n-aria-label="btnScreenshotAriaLabel" data-i18n-title="btnScreenshotTitle">
           <span class="ui-icon icon-screenshot" aria-hidden="true"></span>
           <span data-i18n="btnScreenshot">Écran</span>
         </button>
-        <button class="format-btn" aria-pressed="false" data-format="screenshot_full" title="Capture la page entière en PNG" data-i18n-aria-label="btnScreenshotFullAriaLabel" data-i18n-title="btnScreenshotFullTitle">
+        <button class="format-btn" type="button" aria-pressed="false" data-format="screenshot_full" title="Capture la page entière en PNG" data-i18n-aria-label="btnScreenshotFullAriaLabel" data-i18n-title="btnScreenshotFullTitle">
           <span class="ui-icon icon-screenshot-full" aria-hidden="true"></span>
           <span data-i18n="btnScreenshotFull">Page</span>
         </button>
-        <button class="format-btn" aria-pressed="false" data-format="drive" id="btn-drive-import" style="display: none;" title="Synchronisation native Google Drive" data-i18n-aria-label="btnDriveAriaLabel" data-i18n-title="btnDriveTitle">
+        <button class="format-btn hidden" type="button" aria-pressed="false" data-format="drive" id="btn-drive-import" title="Synchronisation native Google Drive" data-i18n-aria-label="btnDriveAriaLabel" data-i18n-title="btnDriveTitle">
           <span class="ui-icon icon-drive" aria-hidden="true"></span>
           <span data-i18n="btnDrive">Drive</span>
         </button>
       </div>
       <!-- Bouton Import Direct : masqué par défaut, affiché dynamiquement -->
       <div id="direct-import-section" class="direct-import-section hidden">
-        <button class="format-btn format-btn-direct" aria-pressed="false" data-format="direct" id="btn-direct-import" title="Importer le fichier original tel quel" data-i18n-aria-label="btnDirectAriaLabel" data-i18n-title="btnDirectTitle">
+        <button class="format-btn format-btn-direct" type="button" aria-pressed="false" data-format="direct" id="btn-direct-import" title="Importer le fichier original tel quel" data-i18n-aria-label="btnDirectAriaLabel" data-i18n-title="btnDirectTitle">
           <span class="ui-icon icon-direct" aria-hidden="true"></span>
           <span id="direct-label" data-i18n="btnDirect">Import direct</span>
         </button>
@@ -129,12 +130,12 @@
     </section>
 
     <!-- BANDEAU SÉLECTION (affiché quand une sélection est en attente) -->
-    <section id="selection-banner" class="selection-banner hidden">
+    <section id="selection-banner" class="selection-banner hidden" aria-label="Sélection capturée" data-i18n-aria-label="notifSelectionCaptured">
       <div class="selection-info">
         <span class="ui-icon icon-selection selection-icon" aria-hidden="true"></span>
         <span id="selection-text-preview" data-i18n="notifSelectionCaptured">Sélection capturée</span>
       </div>
-      <button id="btn-clear-selection" class="selection-clear" title="Annuler" data-i18n-title="btnClearSelectionTitle" aria-label="Clear selection" data-i18n-aria-label="btnClearSelectionTitle">
+      <button id="btn-clear-selection" class="selection-clear" type="button" title="Annuler la sélection" data-i18n-title="btnClearSelectionTitle" aria-label="Annuler la sélection" data-i18n-aria-label="btnClearSelectionTitle">
         <span class="ui-icon icon-close" aria-hidden="true"></span>
       </button>
     </section>
@@ -149,12 +150,13 @@
           maxlength="300"
           placeholder="Note pour l'IA (optionnel) — ex : Comparer avec le rapport 2024"
           aria-label="Note d'intention pour Gemini Notebook"
+          aria-describedby="intent-counter"
           data-i18n-placeholder="intentNotePlaceholder"
           data-i18n-aria-label="intentNoteLabelVisible"
         ></textarea>
         <span id="intent-counter" class="intent-counter">0 / 300</span>
       </div>
-      <button id="btn-capture" class="btn primary-btn" disabled>
+      <button id="btn-capture" class="btn primary-btn" type="button" disabled>
         <span class="btn-text" data-i18n="popupTitleCapture">Capturer la page</span>
         <span id="btn-spinner" class="spinner hidden" aria-hidden="true"></span>
       </button>
@@ -164,10 +166,10 @@
     <footer class="app-footer">
       <div id="status-message" class="status-message" role="status" aria-live="polite" data-i18n="popupStatusReady">Prêt</div>
     </footer>
-  </div>
+  </main>
 
   <!-- BOUTON FERMER (Autonome, pour mobile et desktop) -->
-  <button id="btn-close" class="btn close-btn">
+  <button id="btn-close" class="btn close-btn" type="button">
     <span class="ui-icon icon-close" aria-hidden="true"></span>
     <span data-i18n="btnClose">Fermer</span>
   </button>

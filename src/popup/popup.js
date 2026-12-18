@@ -52,7 +52,7 @@ let activeUserModes = [...DEFAULT_ACTIVE_MODES];
 const BINARY_EXTENSIONS = new Set([
   'pdf','mp3','mp4','wav','ogg','aac','m4a','flac','opus','amr','wma',
   'png','jpg','jpeg','gif','bmp','webp','avif','tiff','ico','heic','heif',
-  'avi','mov','mkv','3gp','3g2','mpeg','docx','xlsx','pptx','epub','csv'
+  'avi','mov','mkv','3gp','3g2','mpeg','docx','xlsx','pptx','epub'
 ]);
 
 /** Retourne true si l'URL correspond à une page YouTube (watch, shorts, youtu.be). */
@@ -78,8 +78,11 @@ let currentFormat = "pdf_rich";
 let detectedFileInfo = null;
 let pendingSelection = null; // Sélection en attente (capturée via le menu contextuel)
 let keepAlivePort = null;   // Port runtime maintenant l'Event Page active pendant les captures
-let safetyResetTimer = null; // Timeout de sécurité UI (120s)
+let safetyResetTimer = null; // Timeout de sécurité UI (240s)
 let isDriveExclusiveMode = false; // Indique si la page courante est un fichier Google Drive
+let isCapturePending = false; // Verrou UX : empêche de réactiver le bouton pendant un import actif
+let accountSwitcherBound = false; // Empêche d'empiler les écouteurs change sur #account-switcher
+const SUPPORTED_LOCALES = new Set(['en', 'fr', 'de', 'es', 'pt', 'vi']);
 
 /**
  * Ouvre un Port vers le background pour empêcher Firefox de décharger l'Event Page.
@@ -105,6 +108,7 @@ function closeKeepAlivePort() {
 
 /** Remplace le contenu d'un container par un placeholder textuel (zéro innerHTML). */
 function setPlaceholder(container, text, className) {
+  container.setAttribute('aria-busy', 'false');
   const div = document.createElement('div');
   div.className = className ? `placeholder-text ${className}` : 'placeholder-text';
   div.textContent = text;
@@ -150,9 +154,10 @@ function applyI18n() {
     el.title = t(el.dataset.i18nTitle);
   });
 
-  // Update document language attribute
+  // Mettre à jour l'attribut lang du document pour les lecteurs d'écran
   const isCreole = uiToggleCreole && uiToggleCreole.checked;
-  const resolvedLocale = isCreole ? 'gcf' : (navigator.language || 'en').split('-')[0];
+  const rawLang = (navigator.language || 'en').split('-')[0].toLowerCase();
+  const resolvedLocale = isCreole ? 'gcf' : (SUPPORTED_LOCALES.has(rawLang) ? rawLang : 'en');
   document.documentElement.lang = resolvedLocale;
 }
 
@@ -185,10 +190,8 @@ function applyUserModePreferences() {
     if (fmt === 'drive') return;
     if (activeUserModes.includes(fmt)) {
       btn.classList.remove('hidden');
-      btn.style.display = '';
     } else {
       btn.classList.add('hidden');
-      btn.style.display = 'none';
       btn.classList.remove('active');
       btn.setAttribute('aria-pressed', 'false');
     }
@@ -269,6 +272,7 @@ function renderSettingsModesList(focusedModeId = null) {
     descSpan.textContent = t(mode.descKey);
 
     infoDiv.appendChild(nameSpan);
+    infoDiv.appendChild(document.createTextNode(' '));
     infoDiv.appendChild(descSpan);
 
     const checkbox = document.createElement('input');
@@ -276,9 +280,23 @@ function renderSettingsModesList(focusedModeId = null) {
     checkbox.className = 'settings-checkbox';
     checkbox.dataset.modeId = mode.id;
     checkbox.checked = isChecked;
-    checkbox.disabled = isInputDisabled;
+    if (isInputDisabled) {
+      checkbox.setAttribute('aria-disabled', 'true');
+    }
+
+    // Bloquer le basculement sans retirer l'élément du flux de focus clavier
+    checkbox.addEventListener('click', (e) => {
+      if (isInputDisabled) {
+        e.preventDefault();
+        return;
+      }
+    });
 
     checkbox.addEventListener('change', async () => {
+      if (isInputDisabled) {
+        checkbox.checked = isChecked;
+        return;
+      }
       if (mode.locked) {
         checkbox.checked = true;
         return;
@@ -310,7 +328,7 @@ function renderSettingsModesList(focusedModeId = null) {
 
   if (focusedModeId) {
     const targetCheckbox = uiSettingsModesList.querySelector(`input[data-mode-id="${focusedModeId}"]`);
-    if (targetCheckbox && !targetCheckbox.disabled) {
+    if (targetCheckbox) {
       targetCheckbox.focus();
     } else if (btnSettingsBack) {
       btnSettingsBack.focus();
@@ -392,7 +410,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (warningBanner) warningBanner.classList.add('hidden');
 
       if (response && response.status === "CONNECTE") {
-        updateAuthStatus(t('statusConnected').replace('{type}', response.type), "status-success");
+        updateAuthStatus(t('statusConnected'), "status-success");
         
         if (response.type === "PERSONAL") {
           browser.runtime.sendMessage({ action: "GET_ACCOUNTS" }).then(res => {
@@ -408,14 +426,17 @@ document.addEventListener('DOMContentLoaded', async () => {
                   selectBox.appendChild(opt);
                 });
                 selectBox.classList.remove("hidden");
-                selectBox.addEventListener("change", (e) => {
-                  const newIndex = parseInt(e.target.value, 10);
-                  currentSelectedNotebookId = null;
-                  btnCapture.disabled = true;
-                  browser.runtime.sendMessage({ action: "SET_ACCOUNT", index: newIndex }).then(() => {
-                    loadNotebooks();
+                if (!accountSwitcherBound) {
+                  accountSwitcherBound = true;
+                  selectBox.addEventListener("change", (e) => {
+                    const newIndex = parseInt(e.target.value, 10);
+                    currentSelectedNotebookId = null;
+                    btnCapture.disabled = true;
+                    browser.runtime.sendMessage({ action: "SET_ACCOUNT", index: newIndex }).then(() => {
+                      loadNotebooks();
+                    }).catch(() => {});
                   });
-                });
+                }
               }
             }
             loadNotebooks();
@@ -477,7 +498,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
      // Si une sélection est en attente, la nettoyer quand l'utilisateur change de format
      if (pendingSelection) {
-       browser.storage.local.remove('nwc_pending_selection');
+       if (browser.storage.session) browser.storage.session.remove('nwc_pending_selection').catch(() => {});
+       browser.storage.local.remove('nwc_pending_selection').catch(() => {});
        pendingSelection = null;
        uiSelectionBanner.classList.add('hidden');
        // Réactiver les boutons qui étaient grisés par la sélection
@@ -525,8 +547,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     * Réinitialise complètement l'état UI du mode sélection :
     * purge le stockage, masque le bandeau, réactive les boutons et restaure l'état de l'onglet.
     */
-   async function clearSelectionState() {
-     await browser.storage.local.remove('nwc_pending_selection');
+   async function clearSelectionState(restoreFocus = false) {
+     if (browser.storage.session) {
+       await browser.storage.session.remove('nwc_pending_selection').catch(() => {});
+     }
+     await browser.storage.local.remove('nwc_pending_selection').catch(() => {});
      pendingSelection = null;
      uiSelectionBanner.classList.add('hidden');
      // Réactiver les boutons qui étaient grisés par la sélection
@@ -540,6 +565,7 @@ document.addEventListener('DOMContentLoaded', async () => {
        if (defaultBtn) {
          defaultBtn.classList.add('active');
          defaultBtn.setAttribute('aria-pressed', 'true');
+         if (restoreFocus) defaultBtn.focus();
        }
        updateCaptureButtonLabel();
        await detectActiveTabFileType();
@@ -549,7 +575,7 @@ document.addEventListener('DOMContentLoaded', async () => {
    // Bouton Annuler la sélection
    if (btnClearSelection) {
      btnClearSelection.addEventListener('click', async () => {
-       await clearSelectionState();
+       await clearSelectionState(true);
      });
    }
 
@@ -618,7 +644,9 @@ function renderNotebooks(list) {
             div.setAttribute('aria-selected', 'true');
             div.setAttribute('tabindex', '0');
             currentSelectedNotebookId = nb.id;
-            btnCapture.disabled = false;
+            if (!isCapturePending) {
+              btnCapture.disabled = false;
+            }
         };
         div.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -636,6 +664,18 @@ function renderNotebooks(list) {
             div.setAttribute('tabindex', '-1');
             div.previousElementSibling.setAttribute('tabindex', '0');
             div.previousElementSibling.focus();
+          }
+          if (e.key === 'Home' && uiNotebookList.firstElementChild) {
+            e.preventDefault();
+            div.setAttribute('tabindex', '-1');
+            uiNotebookList.firstElementChild.setAttribute('tabindex', '0');
+            uiNotebookList.firstElementChild.focus();
+          }
+          if (e.key === 'End' && uiNotebookList.lastElementChild) {
+            e.preventDefault();
+            div.setAttribute('tabindex', '-1');
+            uiNotebookList.lastElementChild.setAttribute('tabindex', '0');
+            uiNotebookList.lastElementChild.focus();
           }
         });
         uiNotebookList.appendChild(div);
@@ -681,7 +721,7 @@ async function createNewNotebook() {
     if (response && response.notebookId) {
       // Sélectionner automatiquement le nouveau carnet
       currentSelectedNotebookId = response.notebookId;
-      btnCapture.disabled = false;
+      btnCapture.disabled = isCapturePending;
       
       // Ajouter au cache et rafraîchir l'affichage
       allNotebooksCache.unshift({ id: response.notebookId, title: title });
@@ -690,6 +730,7 @@ async function createNewNotebook() {
       
       const notebookUrl = `https://notebook.google.com/notebook/${response.notebookId}`;
       updateStatus(t('notebookCreated').replace('{title}', title), "success", notebookUrl);
+      if (btnCapture && !btnCapture.disabled) btnCapture.focus();
     } else {
       const msg = response?.i18nKey ? t(response.i18nKey) : t('errCreateNotebook');
       updateStatus(msg, "error");
@@ -707,17 +748,23 @@ async function startCaptureProcess() {
      updateStatus(t('errNoNotebook'), "error");
      return;
    }
+   if (isCapturePending) return;
+
+   isCapturePending = true;
+   btnCapture.disabled = true;
+   uiSearchInput.disabled = true;
+   btnCustomSpinner.classList.remove('hidden');
 
    // Mode sélection : envoyer le texte capturé
    if (currentFormat === 'selection' && pendingSelection) {
-     btnCapture.disabled = true;
-     uiSearchInput.disabled = true;
-     btnCustomSpinner.classList.remove('hidden');
      updateStatus(t('importingSelection'), "info");
      
      openKeepAlivePort();
-     // Timeout de sécurité UI : si le background ne répond pas en 120s, réinitialiser
-     safetyResetTimer = setTimeout(() => { closeKeepAlivePort(); resetUI(); }, 120_000);
+     // Timeout de sécurité UI aligné sur CAPTURE_TIMEOUT_MS (240s)
+     safetyResetTimer = setTimeout(() => {
+       updateStatus(t('errorTimeout') || t('errGenericOccurred'), 'error');
+       resetUI();
+     }, 240_000);
      
      browser.runtime.sendMessage({
        action: "START_CAPTURE",
@@ -726,41 +773,44 @@ async function startCaptureProcess() {
        selectionData: pendingSelection,
        intentNote: intentInput.value.trim() || null
      }).then(res => {
-       if (res?.status === 'error' && res.i18nKey) {
+       if (res?.status === 'error') {
          clearTimeout(safetyResetTimer); safetyResetTimer = null;
          closeKeepAlivePort();
-         updateStatus(t(res.i18nKey), 'error');
+         const errMsg = res.errorCode === 'CAPTURE_IN_PROGRESS'
+           ? t('errCaptureInProgress')
+           : (res.i18nKey ? t(res.i18nKey) : t('errGenericOccurred'));
+         updateStatus(errMsg, 'error');
          resetUI();
        }
-     }).catch(() => { closeKeepAlivePort(); resetUI(); });
-     
-     // Nettoyer la sélection en attente et restaurer l'état nominal de l'interface
-     await clearSelectionState();
+     }).catch(err => {
+       closeKeepAlivePort();
+       updateStatus(err?.message ? t('errGeneric').replace('{msg}', err.message) : t('errGenericOccurred'), 'error');
+       resetUI();
+     });
      return;
    }
 
-   btnCapture.disabled = true;
-   uiSearchInput.disabled = true;
-   btnCustomSpinner.classList.remove('hidden');
-
    const formatLabels = {
-     pdf: 'PDF',
-     pdf_rich: 'PDF+',
-     pdf_images: 'PDF Images',
-     md: 'Markdown',
-     md_rich: 'Markdown+',
-     url: 'URL',
+     pdf: t('btnPdf') || 'PDF',
+     pdf_rich: t('btnPdfRich') || 'PDF+',
+     pdf_images: t('btnPdfImages') || 'PDF + Img',
+     md: t('btnMarkdown') || 'Markdown',
+     md_rich: t('btnMdRich') || 'MD+',
+     url: t('btnUrl') || 'URL',
      screenshot: t('btnScreenshot') || 'Screenshot',
-     screenshot_full: t('btnScreenshotFull') || 'Screenshot Page',
-     direct: t('formatLabelDirect') || 'Direct Import',
-     drive: 'Google Drive'
+     screenshot_full: t('btnScreenshotFull') || 'Page',
+     direct: t('btnDirect') || 'Direct',
+     drive: t('btnDrive') || 'Google Drive'
    };
    const label = formatLabels[currentFormat] || currentFormat;
    updateStatus(t('importingFormat').replace('{label}', label), "info");
 
    openKeepAlivePort();
-   // Timeout de sécurité UI : si le background ne répond pas en 120s, réinitialiser
-   safetyResetTimer = setTimeout(() => { closeKeepAlivePort(); resetUI(); }, 120_000);
+   // Timeout de sécurité UI aligné sur CAPTURE_TIMEOUT_MS (240s)
+   safetyResetTimer = setTimeout(() => {
+     updateStatus(t('errorTimeout') || t('errGenericOccurred'), 'error');
+     resetUI();
+   }, 240_000);
 
    browser.runtime.sendMessage({ 
      action: "START_CAPTURE", 
@@ -768,13 +818,20 @@ async function startCaptureProcess() {
      format: currentFormat,
      intentNote: intentInput.value.trim() || null
    }).then(res => {
-     if (res?.status === 'error' && res.i18nKey) {
+     if (res?.status === 'error') {
        clearTimeout(safetyResetTimer); safetyResetTimer = null;
        closeKeepAlivePort();
-       updateStatus(t(res.i18nKey), 'error');
+       const errMsg = res.errorCode === 'CAPTURE_IN_PROGRESS'
+         ? t('errCaptureInProgress')
+         : (res.i18nKey ? t(res.i18nKey) : t('errGenericOccurred'));
+       updateStatus(errMsg, 'error');
        resetUI();
      }
-   }).catch(() => { closeKeepAlivePort(); resetUI(); });
+   }).catch(err => {
+     closeKeepAlivePort();
+     updateStatus(err?.message ? t('errGeneric').replace('{msg}', err.message) : t('errGenericOccurred'), 'error');
+     resetUI();
+   });
 }
 
 /**
@@ -821,6 +878,21 @@ async function detectActiveTabFileType() {
      if (pendingSelection) return;
      const urlBtn = uiFormatToggle.querySelector('[data-format="url"]');
 
+     // 0. Pages locales file:// et schémas internes bloqués d'emblée (pas de support local)
+     if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) {
+       uiFormatToggle.querySelectorAll('.format-btn').forEach(b => {
+         setFormatBtnDisabled(b);
+         b.classList.remove('active');
+         b.setAttribute('aria-pressed', 'false');
+       });
+       if (btnDirectImport) setFormatBtnDisabled(btnDirectImport);
+       btnCapture.disabled = true;
+       if (url && url.startsWith('file://')) {
+         updateStatus(t('warnLocalFile'), 'info');
+       }
+       return;
+     }
+
      // 1. Détection prioritaire synchrone Google Drive (avant tout appel réseau DETECT_MIME)
      if (window.ClipperUtils && window.ClipperUtils.parseDriveUrl) {
          const driveInfo = window.ClipperUtils.parseDriveUrl(url);
@@ -828,7 +900,6 @@ async function detectActiveTabFileType() {
              const driveBtn = document.getElementById('btn-drive-import');
              if (driveBtn) {
                  isDriveExclusiveMode = true;
-                 driveBtn.style.display = 'flex';
                  driveBtn.classList.remove('hidden');
 
                  if (driveInfo.typeStr === 'file') {
@@ -837,7 +908,7 @@ async function detectActiveTabFileType() {
                           b.classList.remove('active');
                           b.setAttribute('aria-pressed', 'false');
                           if ([...PDF_MODES, ...MD_MODES, 'url'].includes(b.dataset.format)) {
-                              b.style.display = 'none';
+                              b.classList.add('hidden');
                           }
                       });
                  } else {
@@ -846,7 +917,7 @@ async function detectActiveTabFileType() {
                           b.classList.remove('active');
                           b.setAttribute('aria-pressed', 'false');
                           if ([...PDF_MODES, ...MD_MODES, 'url', ...SCREENSHOT_MODES].includes(b.dataset.format)) {
-                              b.style.display = 'none';
+                              b.classList.add('hidden');
                           }
                       });
                  }
@@ -1022,23 +1093,32 @@ function applyButtonVisibility(fileInfo) {
  */
 async function checkPendingSelection() {
    try {
-     const data = await browser.storage.local.get('nwc_pending_selection');
-     const sel = data.nwc_pending_selection;
+     let sel = null;
+     if (browser.storage.session) {
+       const sessionData = await browser.storage.session.get('nwc_pending_selection');
+       sel = sessionData.nwc_pending_selection;
+     }
+     if (!sel) {
+       const data = await browser.storage.local.get('nwc_pending_selection');
+       sel = data.nwc_pending_selection;
+     }
      
      if (!sel || !sel.text) return;
      
      // Ignorer les sélections trop anciennes (> 2 min)
      if (Date.now() - sel.timestamp > 2 * 60 * 1000) {
-       await browser.storage.local.remove('nwc_pending_selection');
+       if (browser.storage.session) await browser.storage.session.remove('nwc_pending_selection').catch(() => {});
+       await browser.storage.local.remove('nwc_pending_selection').catch(() => {});
        return;
      }
      
      pendingSelection = sel;
      
-     // Afficher le bandeau avec aperçu
+     // Afficher le bandeau avec aperçu et compteur de mots localisé
      const wordCount = sel.text.split(/\s+/).filter(w => w.length > 0).length;
      const preview = sel.text.substring(0, 60) + (sel.text.length > 60 ? '…' : '');
-     uiSelectionPreview.textContent = `"${preview}" (${wordCount})`;
+     const wordsLabel = t('selectionWordsCount', [String(wordCount)]);
+     uiSelectionPreview.textContent = `"${preview}" (${wordsLabel})`;
      uiSelectionBanner.classList.remove('hidden');
      
      // Basculer sur le format "selection" et griser TOUS les boutons de format
@@ -1055,12 +1135,9 @@ async function checkPendingSelection() {
      updateCaptureButtonLabel();
      
      // Activer le bouton si un carnet est déjà sélectionné
-     if (currentSelectedNotebookId) {
+     if (currentSelectedNotebookId && !isCapturePending) {
        btnCapture.disabled = false;
      }
-     
-     // Marquer la sélection comme vue (elle sera supprimée au prochain checkPendingSelection)
-     await browser.storage.local.remove('nwc_pending_selection');
    } catch (e) {
       console.warn('[MC] Erreur vérification sélection:', e.message);
    }
@@ -1068,18 +1145,28 @@ async function checkPendingSelection() {
 
 /** Restaure l'état initial de l'UI après une capture réussie ou échouée. */
 function resetUI() {
-  btnCapture.disabled = false;
+  isCapturePending = false;
+  btnCapture.disabled = !currentSelectedNotebookId;
   uiSearchInput.disabled = false;
   btnCustomSpinner.classList.add('hidden');
   // Nettoyer le keepAlive et le timer de sécurité
   closeKeepAlivePort();
   if (safetyResetTimer) { clearTimeout(safetyResetTimer); safetyResetTimer = null; }
+  // Si le bouton de capture avait perdu le focus pendant sa désactivation, le restaurer
+  if (document.activeElement === document.body && !btnCapture.disabled) {
+    btnCapture.focus();
+  }
 }
 
 /** Met à jour le message de statut, avec lien optionnel vers le carnet et bouton de téléchargement. */
-function updateStatus(message, type, linkUrl, showDownload) {
+function updateStatus(message, type, linkUrl, showDownload, captureFormat = null) {
   // Construction DOM sécurisée (pas de innerHTML)
   uiStatusMessage.replaceChildren();
+  if (type === 'error') {
+    uiStatusMessage.setAttribute('role', 'alert');
+  } else {
+    uiStatusMessage.removeAttribute('role');
+  }
   const displayMessage = (type === 'error') ? `⚠️ ${message}` : message;
   uiStatusMessage.appendChild(document.createTextNode(displayMessage));
   
@@ -1093,26 +1180,30 @@ function updateStatus(message, type, linkUrl, showDownload) {
   }
   
   if (showDownload) {
-    const ext = (MD_MODES.includes(currentFormat) || currentFormat === 'selection') ? ".md" : ".pdf";
-    const dlLink = document.createElement('a');
-    dlLink.href = '#';
-    dlLink.textContent = ' ' + t('linkDownloadFile').replace('{ext}', ext);
-    dlLink.className = 'download-link';
-    dlLink.addEventListener('click', (e) => {
+    const fmt = captureFormat || currentFormat;
+    const ext = (MD_MODES.includes(fmt) || fmt === 'selection') ? ".md" : ".pdf";
+    const dlBtn = document.createElement('button');
+    dlBtn.type = 'button';
+    dlBtn.textContent = ' ' + t('linkDownloadFile').replace('{ext}', ext);
+    dlBtn.className = 'download-link';
+    dlBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      dlLink.textContent = ' ' + t('linkDownloading');
+      dlBtn.disabled = true;
+      dlBtn.textContent = ' ' + t('linkDownloading');
       browser.runtime.sendMessage({ action: "DOWNLOAD_CAPTURE" }).then(res => {
         if (res && res.ok) {
-          dlLink.textContent = ' ' + t('linkDownloaded');
+          dlBtn.textContent = ' ' + t('linkDownloaded');
         } else {
-          dlLink.textContent = ' ' + t('errDownload');
+          dlBtn.disabled = false;
+          dlBtn.textContent = ' ' + t('errDownload');
         }
       }).catch(() => {
-        dlLink.textContent = ' ' + t('errDownload');
+        dlBtn.disabled = false;
+        dlBtn.textContent = ' ' + t('errDownload');
       });
     });
-    uiStatusMessage.appendChild(dlLink);
+    uiStatusMessage.appendChild(dlBtn);
   }
   
   if(type === "error") uiStatusMessage.style.color = "var(--status-error)";
@@ -1123,6 +1214,7 @@ function updateStatus(message, type, linkUrl, showDownload) {
 /** Met à jour le badge d'état de connexion (texte + classe CSS). */
 function updateAuthStatus(text, cssClass) {
   uiAuthStatus.textContent = text;
+  uiAuthStatus.title = text;
   uiAuthStatus.className = `status-badge ${cssClass}`;
 }
 
@@ -1148,12 +1240,15 @@ browser.runtime.onMessage.addListener((message, sender) => {
             ? (message.text || message.userMessage || t('errGenericOccurred'))
             : (message.text || message.userMessage || "");
     }
-    updateStatus(displayText, message.status, message.linkUrl, message.showDownload);
+    updateStatus(displayText, message.status, message.linkUrl, message.showDownload, message.captureFormat || null);
     if(message.status === "error" || message.status === "success") {
       resetUI();
       if (message.status === "success") {
         if (intentInput) intentInput.value = "";
         if (intentCounter) intentCounter.textContent = "0 / 300";
+        if (pendingSelection) {
+          clearSelectionState(false).catch(() => {});
+        }
       }
     }
   }

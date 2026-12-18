@@ -25,9 +25,10 @@ function flattenTable(tableNode) {
     const cells = Array.from(rowEl.querySelectorAll('th, td'))
       .filter(cell => cell.closest('tr') === rowEl);
 
-    const isHead = (rowEl.parentElement && rowEl.parentElement.tagName.toLowerCase() === 'thead')
-                 || (cells.some(c => c.tagName.toLowerCase() === 'th') && !cells.some(c => c.tagName.toLowerCase() === 'td'));
-    isHeaderRow[r] = isHead;
+    const inThead = Boolean(rowEl.parentElement && rowEl.parentElement.tagName.toLowerCase() === 'thead');
+    const allThCells = cells.some(c => c.tagName.toLowerCase() === 'th') && !cells.some(c => c.tagName.toLowerCase() === 'td');
+    const prevAllHeaders = (r === 0) || isHeaderRow[r - 1];
+    isHeaderRow[r] = inThead || (allThCells && prevAllHeaders);
 
     let col = 0;
 
@@ -38,8 +39,10 @@ function flattenTable(tableNode) {
         col++;
       }
 
-      const colspan = parseInt(cell.getAttribute('colspan'), 10) || 1;
-      const rowspan = parseInt(cell.getAttribute('rowspan'), 10) || 1;
+      const rawColspan = parseInt(cell.getAttribute('colspan'), 10);
+      const rawRowspan = parseInt(cell.getAttribute('rowspan'), 10);
+      const colspan = Number.isFinite(rawColspan) ? Math.min(Math.max(rawColspan, 1), 50) : 1;
+      const rowspan = Number.isFinite(rawRowspan) ? Math.min(Math.max(rawRowspan, 1), 50) : 1;
 
       const content = cell.textContent.trim()
                           .replace(/\n/g, ' ')
@@ -48,15 +51,21 @@ function flattenTable(tableNode) {
       grid[r][col] = content;
 
       for (let i = 1; i < colspan; i++) {
-        grid[r][col + i] = "";
+        if (grid[r][col + i] === undefined) {
+          grid[r][col + i] = "";
+        }
       }
 
       const limitRow = Math.min(r + rowspan, rows.length);
       for (let nextR = r + 1; nextR < limitRow; nextR++) {
         grid[nextR] = grid[nextR] || [];
-        grid[nextR][col] = "↓";
+        if (grid[nextR][col] === undefined) {
+          grid[nextR][col] = "↓";
+        }
         for (let i = 1; i < colspan; i++) {
-          grid[nextR][col + i] = "";
+          if (grid[nextR][col + i] === undefined) {
+            grid[nextR][col + i] = "";
+          }
         }
       }
 
@@ -157,7 +166,7 @@ window.ClipperMarkdownGenerator = {
           break;
 
         case 'meta-info':
-          lines.push(block.text);
+          lines.push(`${block.text}  `);
           break;
 
         case 'meta-url':
@@ -211,7 +220,7 @@ window.ClipperMarkdownGenerator = {
           // et une légende cliquable *[🖼️ alt](url)* pour que le lecteur de sources de Gemini
           // Notebook (qui filtre les balises <img>) affiche le lien cliquable et indexe la légende.
           if (block.url && /^https?:\/\//i.test(block.url)) {
-            const safeAlt = (block.alt || 'Image').replace(/[\[\]\r\n]+/g, ' ').trim() || 'Image';
+            const safeAlt = (block.alt || 'Image').replace(/[\[\]\r\n*_]+/g, ' ').trim() || 'Image';
             const safeUrl = block.url.replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\s+/g, '%20');
             lines.push('');
             lines.push(`![${safeAlt}](${safeUrl})`);
@@ -220,13 +229,15 @@ window.ClipperMarkdownGenerator = {
           }
           break;
 
-        case 'code':
+        case 'code': {
+          const fence = String(block.text || '').includes('```') ? '````' : '```';
           lines.push('');
-          lines.push('```');
+          lines.push(fence);
           lines.push(block.text);
-          lines.push('```');
+          lines.push(fence);
           lines.push('');
           break;
+        }
 
         case 'blockquote':
           lines.push('');
@@ -285,8 +296,6 @@ window.ClipperMarkdownGenerator = {
       colWidths.push(maxW);
     }
 
-    const headCount = (block.head || []).length;
-
     for (let r = 0; r < allRows.length; r++) {
       const row = allRows[r];
 
@@ -298,8 +307,8 @@ window.ClipperMarkdownGenerator = {
       }
       lines.push(`|${cells.join('|')}|`);
 
-      // Séparateur après la dernière ligne d'en-tête (ou après la 1ère ligne si pas d'en-tête)
-      if ((headCount > 0 && r === headCount - 1) || (headCount === 0 && r === 0)) {
+      // Séparateur GFM strict après la 1re ligne d'en-tête uniquement
+      if (r === 0) {
         const sep = colWidths.map(w => '-'.repeat(w + 2));
         lines.push(`|${sep.join('|')}|`);
       }

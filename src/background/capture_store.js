@@ -1,40 +1,96 @@
-// capture_store.js : Persistance des captures en browser.storage.session
+// capture_store.js : Persistance des captures et verrou anti-concurrent en browser.storage.session
 
-// Capture en cours (verrou anti-concurrent) avec auto-reset de sécurité (3 min)
-let captureInProgress = false;
-let captureStartTime = 0;
-const CAPTURE_TIMEOUT_MS = 180_000;
+// Garde synchrone immédiate (anti-double-clic) couplée à browser.storage.session (compatibilité Service Worker)
+let capturePendingSync = false;
+let captureStartTimeSync = 0;
+const CAPTURE_LOCK_KEY = 'nwc_capture_lock';
+const CAPTURE_TIMEOUT_MS = 240_000;
+
+/**
+ * Tente d'acquérir le verrou anti-capture concurrente (RAM synchrone + storage.session).
+ * Réinitialise automatiquement tout verrou expiré (> 4 min).
+ *
+ * @returns {Promise<boolean>} true si le verrou est acquis, false si une capture est déjà active.
+ */
+export async function acquireCaptureLock() {
+    const now = Date.now();
+    if (capturePendingSync) {
+        if (now - captureStartTimeSync <= CAPTURE_TIMEOUT_MS) {
+            return false;
+        }
+        capturePendingSync = false;
+        captureStartTimeSync = 0;
+    }
+
+    // Poser la garde synchrone immédiatement avant le premier await
+    capturePendingSync = true;
+    captureStartTimeSync = now;
+
+    try {
+        const stored = await browser.storage.session.get(CAPTURE_LOCK_KEY);
+        const lock = stored[CAPTURE_LOCK_KEY];
+        if (lock && lock.active && (now - (lock.ts || 0) <= CAPTURE_TIMEOUT_MS)) {
+            capturePendingSync = false;
+            captureStartTimeSync = 0;
+            return false;
+        }
+        await browser.storage.session.set({
+            [CAPTURE_LOCK_KEY]: { active: true, ts: now }
+        });
+    } catch {
+        // Fallback transparent sur la garde synchrone si storage.session est indisponible
+    }
+    return true;
+}
+
+/**
+ * Libère le verrou anti-capture concurrente (RAM + storage.session).
+ * @returns {Promise<void>}
+ */
+export async function releaseCaptureLock() {
+    capturePendingSync = false;
+    captureStartTimeSync = 0;
+    try {
+        await browser.storage.session.remove(CAPTURE_LOCK_KEY);
+    } catch {
+        // Ignorer si storage.session est indisponible
+    }
+}
 
 export function isCapturing() {
-    if (captureInProgress && (Date.now() - captureStartTime > CAPTURE_TIMEOUT_MS)) {
-        console.warn('[MC] Verrou de capture auto-réinitialisé après expiration du délai de 3 min.');
-        captureInProgress = false;
-        captureStartTime = 0;
+    if (capturePendingSync && (Date.now() - captureStartTimeSync > CAPTURE_TIMEOUT_MS)) {
+        console.warn('[MC] Verrou de capture auto-réinitialisé après expiration du délai de 4 min.');
+        capturePendingSync = false;
+        captureStartTimeSync = 0;
     }
-    return captureInProgress;
+    return capturePendingSync;
 }
 
 export function setCapturing(val) {
-    captureInProgress = Boolean(val);
-    captureStartTime = captureInProgress ? Date.now() : 0;
+    capturePendingSync = Boolean(val);
+    captureStartTimeSync = capturePendingSync ? Date.now() : 0;
 }
 
 /**
  * Stocke une capture dans browser.storage.session pour survivre aux rechargements
  * de l'Event Page. TTL de 10 minutes pour éviter les fuites mémoire.
- * Protégé contre les erreurs de dépassement de quota (QuotaExceededError).
+ * En cas de QuotaExceededError, purge l'ancienne capture et retourne false.
  *
  * @param {string|null} data     - Données de capture (base64 PDF ou texte MD).
  * @param {string|null} filename - Nom de fichier sans extension.
  * @param {string|null} format   - "pdf" ou "md".
+ * @returns {Promise<boolean>}   - true si la capture a bien été sauvegardée.
  */
 export async function saveCapture(data, filename, format) {
     try {
         await browser.storage.session.set({
             nwc_last_capture: { data, filename, format, ts: Date.now() }
         });
+        return true;
     } catch (err) {
         console.warn('[MC] Impossible de sauvegarder la capture en session (quota possible) :', err.message);
+        await clearCapture().catch(() => {});
+        return false;
     }
 }
 

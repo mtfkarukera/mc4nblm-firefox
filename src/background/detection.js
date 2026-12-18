@@ -129,26 +129,39 @@ const SUPPORTED_EXT_REGEX = /\.(pdf|txt|md|docx|csv|pptx|epub|avif|bmp|gif|ico|j
 export function isLocalOrPrivateHost(urlStr) {
     try {
         const u = new URL(urlStr);
-        const host = u.hostname.toLowerCase();
+        const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+        if (!host) {
+            return true;
+        }
         if (
             host === 'localhost' ||
+            host.endsWith('.localhost') ||
             host.endsWith('.local') ||
-            host === '0.0.0.0' ||
-            /^127\./.test(host) ||
-            host === '::1' ||
-            host === '[::1]' ||
-            host === '::' ||
-            host === '[::]'
+            /^0\./.test(host) ||
+            /^127\./.test(host)
         ) {
             return true;
         }
-        if (/^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host)) {
+        if (
+            /^10\./.test(host) ||
+            /^192\.168\./.test(host) ||
+            /^169\.254\./.test(host) ||
+            /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)
+        ) {
             return true;
         }
-        if (/^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host)) {
+        if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) {
             return true;
         }
-        if (/^\[?(?:fe80:|fc[0-9a-f]{2}:|fd[0-9a-f]{2}:|::ffff:)/i.test(host)) {
+        if (
+            host === '::' ||
+            host === '::1' ||
+            /^(?:0+:){0,7}0*(?:0|1)$/.test(host) ||
+            /^::ffff:/i.test(host) ||
+            /^::(?:[0-9a-f]{1,4}:[0-9a-f]{1,4}|(?:\d+\.){3}\d+)$/i.test(host) ||
+            /^f[cd][0-9a-f]{0,2}:/i.test(host) ||
+            /^fe[89ab][0-9a-f]{0,1}:/i.test(host)
+        ) {
             return true;
         }
         return false;
@@ -164,14 +177,12 @@ export function isLocalOrPrivateHost(urlStr) {
  * URL non HTTP(S) ou dont le type est non supporté.
  *
  * @param  {string} url - URL complète à analyser.
- * @returns {Promise<{directImport: boolean, mimeType?: string, label?: string, category?: string, isLocal?: boolean}>}
+ * @returns {Promise<{directImport: boolean, mimeType?: string, label?: string, category?: string}>}
  */
 export async function detectFileType(url) {
-    if (!url || (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('file://'))) {
+    if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) {
         return { directImport: false };
     }
-
-    const isLocal = url.startsWith('file://');
 
     // 1. Heuristique rapide : extension URL
     let extMatch = null;
@@ -184,7 +195,7 @@ export async function detectFileType(url) {
 
     // 2. Pour les URLs HTTP(S) publiques, confirmer via HEAD request sans cookies (protection SSRF)
     let detectedMime = null;
-    if (!isLocal && /^https?:\/\//i.test(url) && !isLocalOrPrivateHost(url)) {
+    if (!isLocalOrPrivateHost(url)) {
         try {
             // ROB-5 & MAJ-SEC-1 : timeout de 5s + credentials omit + anti-redirection SSRF
             const headResp = await fetch(url, {
@@ -214,8 +225,7 @@ export async function detectFileType(url) {
             directImport: true,
             mimeType: detectedMime,
             label: typeInfo.label,
-            category: typeInfo.category,
-            isLocal: isLocal
+            category: typeInfo.category
         };
     }
 

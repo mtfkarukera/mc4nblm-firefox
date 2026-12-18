@@ -19,16 +19,12 @@
     "message": "Rechercher des carnets...",
     "description": "Placeholder for Fast Research input"
   },
-  "popupLabelLocale": {
-    "message": "Langue",
-    "description": "Label for the language selector"
-  },
   "btnPdf": {
     "message": "PDF",
     "description": "Button label — export as PDF"
   },
   "btnPdfAriaLabel": {
-    "message": "Exporter la page en PDF et l'importer dans Gemini Notebook",
+    "message": "PDF — Exporter la page en PDF et l'importer dans Gemini Notebook",
     "description": "Accessible label for the PDF button"
   },
   "btnMarkdown": {
@@ -36,7 +32,7 @@
     "description": "Button label — export as Markdown"
   },
   "btnMarkdownAriaLabel": {
-    "message": "Exporter la page en Markdown et l'importer dans Gemini Notebook",
+    "message": "MD — Exporter la page en Markdown et l'importer dans Gemini Notebook",
     "description": "Accessible label for the Markdown button"
   },
   "btnUrl": {
@@ -44,7 +40,7 @@
     "description": "Button label — send URL"
   },
   "btnUrlAriaLabel": {
-    "message": "Envoyer l'URL directe à Gemini Notebook",
+    "message": "URL — Envoyer l'URL directe à Gemini Notebook",
     "description": "Accessible label for the URL button"
   },
   "btnScreenshot": {
@@ -52,7 +48,7 @@
     "description": "Button label — capture screenshot"
   },
   "btnScreenshotAriaLabel": {
-    "message": "Capturer une capture d'écran et l'importer dans Gemini Notebook",
+    "message": "Écran — Capturer une capture d'écran et l'importer dans Gemini Notebook",
     "description": "Accessible label for the Screenshot button"
   },
   "btnDirect": {
@@ -60,7 +56,7 @@
     "description": "Button label — direct import"
   },
   "btnDirectAriaLabel": {
-    "message": "Importer directement le fichier dans Gemini Notebook",
+    "message": "Import Direct — Importer directement le fichier dans Gemini Notebook",
     "description": "Accessible label for the Direct Import button"
   },
   "btnDrive": {
@@ -68,7 +64,7 @@
     "description": "Button label — Google Drive"
   },
   "btnDriveAriaLabel": {
-    "message": "Importer depuis Google Drive",
+    "message": "Google Drive — Importer depuis Google Drive",
     "description": "Accessible label for the Google Drive button"
   },
   "intentNoteLabelVisible": {
@@ -78,28 +74,6 @@
   "intentNotePlaceholder": {
     "message": "Optionnel : décrivez votre intention de recherche...",
     "description": "Placeholder text for the intent note textarea"
-  },
-  "statusCapturing": {
-    "message": "Capture en cours…",
-    "description": "Status message when capturing begins"
-  },
-  "statusUploading": {
-    "message": "Téléversement… ($PERCENT$%)",
-    "description": "Upload progress message with substitution",
-    "placeholders": {
-      "PERCENT": {
-        "content": "$1",
-        "example": "42"
-      }
-    }
-  },
-  "statusSuccess": {
-    "message": "Importation réussie ✓",
-    "description": "Status message on success"
-  },
-  "statusProcessing": {
-    "message": "Traitement en cours…",
-    "description": "Status message during processing"
   },
   "errorApiChanged": {
     "message": "L'API Gemini Notebook a été modifiée. Une mise à jour est requise.",
@@ -125,10 +99,6 @@
     "message": "Une erreur inconnue est survenue. Consultez la console.",
     "description": "User-facing error for uncategorized errors"
   },
-  "menuContextImportSelection": {
-    "message": "Importer la sélection dans Gemini Notebook",
-    "description": "Context menu item to import selected text"
-  },
   "popupLabelFormat": {
     "message": "Format d'import"
   },
@@ -151,7 +121,7 @@
     "message": "✅ Téléchargé"
   },
   "statusConnected": {
-    "message": "Connecté ({type})"
+    "message": "Connecté"
   },
   "statusDisconnected": {
     "message": "Déconnecté"
@@ -205,23 +175,8 @@
   "errGenericOccurred": {
     "message": "Une erreur s'est produite."
   },
-  "apiChanged": {
-    "message": "L'API Gemini Notebook a été modifiée par Google. Une mise à jour de l'extension est requise."
-  },
-  "sessionExpired": {
-    "message": "Session expirée. Reconnectez-vous sur notebooklm.google.com."
-  },
-  "uploadSessionFailed": {
-    "message": "Le téléversement a échoué : impossible d'obtenir une session de téléversement."
-  },
   "timeout": {
     "message": "Délai dépassé. Vérifiez votre connexion et réessayez."
-  },
-  "unexpectedError": {
-    "message": "Une erreur inattendue s'est produite. Consultez la console pour le diagnostic."
-  },
-  "errFileReader": {
-    "message": "Lecture du fichier échouée."
   },
   "errNoCapture": {
     "message": "Aucune capture disponible."
@@ -267,7 +222,13 @@
     "message": "⚡ Téléchargement du fichier..."
   },
   "statusUploadFile": {
-    "message": "⚡ Téléversement du {ext}..."
+    "message": "⚡ Téléversement du $EXT$...",
+    "placeholders": {
+      "ext": {
+        "content": "$1",
+        "example": "PDF"
+      }
+    }
   },
   "statusImportedFile": {
     "message": "✅ Fichier importé directement !"
@@ -320,10 +281,6 @@
     "message": "Une erreur est survenue pendant l'import. Consultez la console pour le diagnostic.",
     "description": "Erreur générique du workflow d'import"
   },
-  "errInjectionFailed": {
-    "message": "Impossible d'activer le clipper sur cette page (page système ou restreinte).",
-    "description": "Erreur d'injection de script sur une page restreinte"
-  },
   "popupTitleAccountSwitcher": {
     "message": "Changer de compte Google"
   },
@@ -352,7 +309,7 @@
     "message": "Importer le fichier original tel quel"
   },
   "btnClearSelectionTitle": {
-    "message": "Annuler"
+    "message": "Annuler la sélection"
   },
   "metaUntitledDocument": {
     "message": "Document sans titre",
@@ -424,7 +381,7 @@
     "message": "PDF+"
   },
   "btnPdfRichAriaLabel": {
-    "message": "Format PDF Riche avec images et code"
+    "message": "PDF+ — Format PDF Riche avec images et code"
   },
   "btnPdfRichTitle": {
     "message": "PDF complet avec images intégrées, tableaux et blocs de code"
@@ -433,7 +390,7 @@
     "message": "PDF Img"
   },
   "btnPdfImagesAriaLabel": {
-    "message": "Format PDF Images pleine page"
+    "message": "PDF Img — Format PDF Images pleine page"
   },
   "btnPdfImagesTitle": {
     "message": "Capture visuelle de la page entière découpée en pages PDF"
@@ -442,7 +399,7 @@
     "message": "MD+"
   },
   "btnMdRichAriaLabel": {
-    "message": "Format Markdown Riche avec liens et images"
+    "message": "MD+ — Format Markdown Riche avec liens et images"
   },
   "btnMdRichTitle": {
     "message": "Markdown enrichi (gras, italique, liens, images et tableaux)"
@@ -451,7 +408,7 @@
     "message": "Page"
   },
   "btnScreenshotFullAriaLabel": {
-    "message": "Capture PNG de la page entière"
+    "message": "Page — Capture PNG de la page entière"
   },
   "btnScreenshotFullTitle": {
     "message": "Capture la page entière en PNG"
@@ -545,5 +502,19 @@
   },
   "metaEmailQuoteDedup": {
     "message": "[Citation du message précédent déjà incluse ci-dessus]"
+  },
+  "popupLabelNotebookList": {
+    "message": "Liste des carnets",
+    "description": "Libellé accessible pour la liste des carnets"
+  },
+  "selectionWordsCount": {
+    "message": "$COUNT$ mots",
+    "description": "Nombre de mots affiché dans le bandeau de sélection capturée",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
   }
 }

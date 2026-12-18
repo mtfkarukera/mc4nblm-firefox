@@ -3,13 +3,15 @@
 set -e
 
 VERSION=$(node -p "require('./manifest.json').version")
-NAME="magic_clipper_for_notebooklm"
+NAME="magic_clipper_for_gemini_notebook"
 DIST="dist"
 
 echo "🔨 Building ${NAME}-${VERSION}.xpi …"
 
-# Garde-fou statique : contrat RPC/Scotty, moteurs PDF/MD et absence de DEBUG = true
+# Garde-fous statiques et tests automatisés : contrat RPC/Scotty, i18n, extracteur/générateurs
 node tools/check-rpc-contract.js
+node tools/check-i18n.js
+node tools/test-webmail-extractor.js
 
 # Build via web-ext (lit web-ext-config.cjs → artifactsDir: dist)
 npx web-ext build --source-dir . --overwrite-dest

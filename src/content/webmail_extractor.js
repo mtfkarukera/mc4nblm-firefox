@@ -135,7 +135,7 @@ window.ClipperWebmailExtractor = {
   },
 
   /**
-   * Vérifie si un élément DOM est visible dans le document live (lecture seule).
+   * Vérifie si un élément DOM et ses ancêtres directs sont visibles dans le document live (lecture seule).
    *
    * @param  {Element} el  - Élément DOM à tester.
    * @param  {Window}  win - Fenêtre propriétaire de l'élément.
@@ -146,19 +146,27 @@ window.ClipperWebmailExtractor = {
     if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;
     if (el.closest('[hidden], [aria-hidden="true"]')) return false;
 
-    try {
-      const style = (win || window).getComputedStyle(el);
-      if (style && (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0')) {
-        return false;
+    const targetWin = win || (el.ownerDocument && el.ownerDocument.defaultView) || window;
+    let cur = el;
+    let depth = 0;
+    while (cur && cur.nodeType === Node.ELEMENT_NODE && depth < 15) {
+      try {
+        const style = targetWin.getComputedStyle(cur);
+        if (style && (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0')) {
+          return false;
+        }
+      } catch {
+        // Ignorer si getComputedStyle échoue sur un nœud détaché ou cross-realm
       }
-    } catch {
-      // Ignorer si getComputedStyle échoue sur un nœud détaché
+      if (cur.tagName && cur.tagName.toLowerCase() === 'body') break;
+      cur = cur.parentElement;
+      depth++;
     }
     return true;
   },
 
   /**
-   * Identifie les pixels de tracking ou images parasites (cleardot, badges de sécurité, 1x1).
+   * Identifie les pixels de tracking ou images parasites (cleardot, badges de sécurité, 1x1, SVG data URI).
    *
    * @param  {HTMLImageElement|null} liveImg  - Image dans le DOM live.
    * @param  {HTMLImageElement}      cloneImg - Image clonée.
@@ -171,7 +179,7 @@ window.ClipperWebmailExtractor = {
     if (/cleardot\.gif|spacer\.gif|saferwithgoogle|SWG_GShield|\/1x1\./i.test(rawSrc)) {
       return true;
     }
-    if (rawSrc.startsWith('data:image/gif;base64,R0lGODlhAQAB')) {
+    if (rawSrc.startsWith('data:image/gif;base64,R0lGODlhAQAB') || /^data:image\/svg\+xml/i.test(rawSrc)) {
       return true;
     }
     if (/sécurité renforcée avec google|safer with google/i.test(alt)) {
@@ -181,6 +189,16 @@ window.ClipperWebmailExtractor = {
     const attrW = parseInt(cloneImg.getAttribute('width'), 10);
     const attrH = parseInt(cloneImg.getAttribute('height'), 10);
     if ((!Number.isNaN(attrW) && attrW <= 2) || (!Number.isNaN(attrH) && attrH <= 2)) {
+      return true;
+    }
+
+    const styleAttr = (cloneImg.getAttribute('style') || '').toLowerCase();
+    if (/visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?(?:\s*;|$)/i.test(styleAttr)) {
+      return true;
+    }
+    const styleW = styleAttr.match(/(?:^|;)\s*(?:max-)?width\s*:\s*([0-9.]+)\s*px/i);
+    const styleH = styleAttr.match(/(?:^|;)\s*(?:max-)?height\s*:\s*([0-9.]+)\s*px/i);
+    if ((styleW && parseFloat(styleW[1]) <= 2) || (styleH && parseFloat(styleH[1]) <= 2)) {
       return true;
     }
 
@@ -303,20 +321,57 @@ window.ClipperWebmailExtractor = {
   },
 
   /**
-   * Supprime les caractères invisibles de préheader (soft hyphens, joiners) et
-   * les glyphes Private Use Area (icônes UI) dans tous les nœuds texte du clone.
+   * Supprime les attributs événementiels inline (on*) et schémas/data URI risqués
+   * (javascript:, vbscript:, data:image/svg+xml) sur un arbre DOM cloné avant importNode().
+   *
+   * @param  {Element} root - Élément racine cloné.
+   * @returns {void}
+   */
+  _stripEventHandlersAndUnsafeData(root) {
+    if (!root || root.nodeType !== Node.ELEMENT_NODE) return;
+    const cleanEl = (el) => {
+      if (!el || el.nodeType !== Node.ELEMENT_NODE) return;
+      if (el.attributes) {
+        Array.from(el.attributes).forEach(attr => {
+          const name = (attr.name || '').toLowerCase();
+          const val = String(attr.value || '').trim();
+          if (name.startsWith('on')) {
+            el.removeAttribute(attr.name);
+            return;
+          }
+          if ((name === 'href' || name === 'src' || name === 'action' || name === 'xlink:href') &&
+              /^(?:javascript|vbscript):/i.test(val)) {
+            el.removeAttribute(attr.name);
+            return;
+          }
+          if (name === 'src' && /^data:image\/svg\+xml/i.test(val)) {
+            el.removeAttribute(attr.name);
+          }
+        });
+      }
+      if (el.childNodes && el.childNodes.length > 0) {
+        Array.from(el.childNodes).forEach(cleanEl);
+      }
+    };
+    cleanEl(root);
+  },
+
+  /**
+   * Supprime les caractères invisibles de préheader (soft hyphens, joiners hors ZWJ \u200D
+   * afin de préserver les emojis composés) et les glyphes PUA dans tous les nœuds texte.
    *
    * @param  {Element} root - Élément racine cloné.
    * @returns {void}
    */
   _stripInvisibleTextNodes(root) {
     if (!root || !root.childNodes) return;
-    const stripRegex = /[\u00AD\u034F\u200B-\u200D\u2060\uFEFF\uE000-\uF8FF]/g;
+    const stripRegex = /[\u00AD\u034F\u200B\u200C\u2060\uFEFF\uE000-\uF8FF]/g;
     const walk = (node) => {
       if (node.nodeType === Node.TEXT_NODE) {
         const txt = node.textContent || '';
-        if (stripRegex.test(txt)) {
-          node.textContent = txt.replace(stripRegex, '');
+        const cleaned = txt.replace(stripRegex, '');
+        if (cleaned !== txt) {
+          node.textContent = cleaned;
         }
         return;
       }
@@ -339,6 +394,7 @@ window.ClipperWebmailExtractor = {
     const tables = Array.from(cloneRoot.querySelectorAll('table'));
     if (tables.length === 0) return;
 
+    const ownerDoc = cloneRoot.ownerDocument || document;
     const layoutTables = new Set();
 
     // Identifier toutes les tables de mise en page avant toute mutation DOM
@@ -372,7 +428,7 @@ window.ClipperWebmailExtractor = {
 
       const hasProseBlocks = tbl.querySelector('p, h1, h2, h3, h4, h5, h6, blockquote, ul, ol, hr, article, section') !== null;
 
-      if (isPresentation || hasNestedTable || (!hasTh && (directRows.length <= 1 || maxNonEmptyCols <= 1 || hasProseBlocks || hasLongCell))) {
+      if (isPresentation || (!hasTh && (hasNestedTable || directRows.length <= 1 || maxNonEmptyCols <= 1 || hasProseBlocks || hasLongCell))) {
         layoutTables.add(tbl);
       }
     }
@@ -383,7 +439,7 @@ window.ClipperWebmailExtractor = {
       if (!layoutTables.has(tbl) || !tbl.parentNode) continue;
 
       const directRows = Array.from(tbl.querySelectorAll('tr')).filter(tr => tr.closest('table') === tbl);
-      const wrapper = document.createElement('div');
+      const wrapper = ownerDoc.createElement('div');
       wrapper.className = 'clipper-layout-unwrapped';
 
       for (const r of directRows) {
@@ -393,7 +449,7 @@ window.ClipperWebmailExtractor = {
                              Boolean(cell.querySelector('img, table'));
           if (!hasContent) continue;
 
-          const cellDiv = document.createElement('div');
+          const cellDiv = ownerDoc.createElement('div');
           Array.from(cell.childNodes).forEach(ch => cellDiv.appendChild(ch));
           wrapper.appendChild(cellDiv);
         }
@@ -408,8 +464,8 @@ window.ClipperWebmailExtractor = {
   },
 
   /**
-   * Nettoie un clone du corps d'e-mail (scripts, barres d'outils, éléments masqués
-   * hors conteneurs de citations, tables de mise en page imbriquées, tableaux vides).
+   * Nettoie un clone du corps d'e-mail (scripts, attributs on*, éditeurs brouillons,
+   * barres d'outils, éléments masqués hors citations, tables de mise en page imbriquées).
    *
    * @param  {Element}  liveRoot  - Élément source live.
    * @param  {Element}  cloneRoot - Élément cloné (muté in-place).
@@ -418,14 +474,17 @@ window.ClipperWebmailExtractor = {
    * @returns {Element}           - Le clone nettoyé.
    */
   _cleanMessageBody(liveRoot, cloneRoot, ownerDoc, options) {
+    // Purger attributs on* et URLs dangereuses avant tout traitement d'image ou importNode
+    this._stripEventHandlersAndUnsafeData(cloneRoot);
+
     // Traiter les images tant que liveRoot et cloneRoot sont en correspondance 1:1
     this._inlineSameOriginImages(liveRoot, cloneRoot, ownerDoc, options);
 
     const NOISE_SELECTORS = [
       'script', 'noscript', 'style', 'link', 'meta', 'iframe', 'svg', 'canvas',
       'video', 'audio', 'object', 'embed', 'input', 'select', 'textarea', 'button', 'form',
-      '[role="toolbar"]', '[role="menu"]', '[role="menubar"]', '[role="tooltip"]',
-      '[aria-hidden="true"]', '[hidden]',
+      '[role="toolbar"]', '[role="menu"]', '[role="menubar"]', '[role="tooltip"]', '[role="textbox"]',
+      '[contenteditable="true"]', '[aria-hidden="true"]', '[hidden]',
       '.ajR', '.yj6qo', '.aQH',
       '[data-testid*="copilot" i]', '[data-testid*="suggestion" i]'
     ];
@@ -503,7 +562,8 @@ window.ClipperWebmailExtractor = {
 
     for (const prev of seenNormalized) {
       if (!prev || prev.length < 30) continue;
-      if (qNorm === prev || prev.includes(qNorm) || (qNorm.includes(prev) && prev.length >= 60)) {
+      if (qNorm === prev || prev.includes(qNorm) ||
+          (qNorm.includes(prev) && prev.length >= 60 && prev.length >= qNorm.length * 0.65)) {
         return true;
       }
     }
@@ -750,6 +810,7 @@ window.ClipperWebmailExtractor = {
           const bodies = Array.from(container.querySelectorAll('.a3s')).filter(b => {
             if (seenBodies.has(b)) return false;
             if (!core._isElementVisible(b, win)) return false;
+            if (b.isContentEditable || b.closest('[contenteditable="true"], [role="textbox"]')) return false;
             // Exclure les snippets d'aperçu replié (.kv / .kQ)
             if (b.closest('.kv, .kQ')) return false;
             return true;
@@ -1190,6 +1251,7 @@ window.ClipperWebmailExtractor = {
 
         const bodyEl = targetDoc.querySelector('#messagebody');
         if (!bodyEl) return null;
+        if (bodyEl.isContentEditable || bodyEl.closest('[contenteditable="true"], [role="textbox"]')) return null;
 
         const hasBodyContent = core._cleanText(bodyEl.textContent || '').length > 0 || Boolean(bodyEl.querySelector('img'));
         if (!hasBodyContent) return null;
@@ -1254,11 +1316,12 @@ window.ClipperWebmailExtractor = {
             if (name) attachments.push(name);
           });
 
-        // Import sécurisé vers le document principal si le corps provient d'une iframe
+        // Nettoyer le clone dans son document d'origine AVANT importNode() dans le document parent
+        const rawClone = bodyEl.cloneNode(true);
+        core._cleanMessageBody(bodyEl, rawClone, targetDoc, options);
         const bodyClone = targetDoc === doc
-          ? bodyEl.cloneNode(true)
-          : doc.importNode(bodyEl, true);
-        core._cleanMessageBody(bodyEl, bodyClone, targetDoc, options);
+          ? rawClone
+          : doc.importNode(rawClone, true);
 
         return {
           provider: 'Roundcube',
@@ -1325,8 +1388,10 @@ window.ClipperWebmailExtractor = {
                 const hasContent = core._cleanText(frameDoc.body.textContent || '').length > 0 ||
                                    Boolean(frameDoc.body.querySelector('img'));
                 if (hasContent) {
-                  bodyClone = doc.importNode(frameDoc.body, true);
-                  core._cleanMessageBody(frameDoc.body, bodyClone, frameDoc, options);
+                  // Nettoyer dans frameDoc avant importNode vers le document parent
+                  const rawFrameClone = frameDoc.body.cloneNode(true);
+                  core._cleanMessageBody(frameDoc.body, rawFrameClone, frameDoc, options);
+                  bodyClone = doc.importNode(rawFrameClone, true);
                 }
               }
             } catch {
@@ -1336,13 +1401,14 @@ window.ClipperWebmailExtractor = {
 
           if (!bodyClone) {
             const inlineBody = view.querySelector('.MsgBody-text, .MsgBody-html, .MsgBody');
-            if (inlineBody) {
+            if (inlineBody && !inlineBody.isContentEditable &&
+                !inlineBody.closest('[contenteditable="true"], [role="textbox"]')) {
               const hasContent = core._cleanText(inlineBody.textContent || '').length > 0 ||
                                  Boolean(inlineBody.querySelector('img'));
               if (hasContent) {
                 bodyClone = inlineBody.cloneNode(true);
-                bodyClone.querySelectorAll('.MsgHeaderTable').forEach(n => n.remove());
                 core._cleanMessageBody(inlineBody, bodyClone, doc, options);
+                bodyClone.querySelectorAll('.MsgHeaderTable').forEach(n => n.remove());
               }
             }
           }
@@ -1393,6 +1459,7 @@ window.ClipperWebmailExtractor = {
             author,
             email: '',
             to,
+            cc,
             date: msgDate,
             bodyClone
           });
